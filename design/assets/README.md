@@ -1,0 +1,13 @@
+# Иллюстрации к макету
+
+Встроенный инструмент image_gen создал две иллюстрации специально для прототипа. После генерации они экспортированы в WebP, чтобы макет открывался локально без сторонних ресурсов. Знак приложения выполнен отдельно в SVG.
+
+`rain.svg` и `promenade.svg` — нарисованные вручную иллюстрации для двух дополнительных записей демонстрационной истории. Они помогают показать, что у каждого файла в списке своя сохранённая обложка. В рабочем приложении здесь должны быть обложки самих роликов, сохранённые локально.
+
+## guide.webp
+
+Use case: illustration-story. Asset type: standalone small editorial illustration for the empty state of a desktop video downloader. A single centered composition on a fully transparent background, landscape 3:2 canvas with clear space around its silhouette. A miniature floating video frame with gently rounded corners and a slight counterclockwise tilt, like a single still from a hand-printed travel film. Inside the frame an exquisite graphic landscape, snowy cornflower-blue mountain peaks, deep teal pine silhouettes, turquoise alpine lake reflecting bright amber sunset, apricot sky. A bold pure-white triangular play symbol precisely in the center. From the right edge of the image, a thick clean vivid cobalt-blue down arrow curves gracefully outward and downward into a small blue tray, overlapping its lower right corner. A couple of tiny cobalt motion ticks and one golden four-point spark, minimal soft grounding shadow. Modern high-quality dimensional cut paper illustration with crisp silhouettes, delicate subtle risograph grain inside colored shapes, a few carefully shaded layers, friendly yet grown up, sophisticated icon-like clarity even when shrunk to 230px wide. One visual scene. Avoid typography, lettering, words, logos, numbers, people, watermarks, browser UI, actual controls, extra play signs, borders around the whole composition and background color.
+
+## film.webp
+
+Use case: photorealistic-natural. Asset type: a single scenic documentary film still, to be used as the video thumbnail of a fictional outdoor travel film in a desktop prototype. Wide 16:9. A photo showing a small vivid red canoe carrying a lone adult paddler on a tranquil turquoise alpine lake, behind it dramatic snowy mountain peaks under a glowing peach sky, deep teal fir trees framing the shot. Beautiful mirror reflection, warm first light touching the peaks, slightly grainy film color, crisp daylight quality. The paddler and canoe sit at lower center in the lake, far enough to see the landscape, large enough to remain legible at 220px width. Edge to edge full-bleed photograph. No UI or play icon, no letters, text, borders, watermark, logo, captions or timecode.

@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-labelledby="title">
+  <title id="title">tube-leak — сохранить видео</title>
+  <defs>
+    <linearGradient id="ground" x1=".28" y1="0" x2=".72" y2="1">
+      <stop stop-color="#438cff"/>
+      <stop offset=".45" stop-color="#245bee"/>
+      <stop offset="1" stop-color="#1631b8"/>
+    </linearGradient>
+    <linearGradient id="rim" x2="0" y2="1">
+      <stop stop-color="#b3e6ff"/>
+      <stop offset=".3" stop-color="#5582fa"/>
+      <stop offset=".94" stop-color="#102ea3"/>
+      <stop offset="1" stop-color="#101e91"/>
+    </linearGradient>
+    <linearGradient id="face" x2=".14" y2="1">
+      <stop stop-color="#ffffff"/>
+      <stop offset=".7" stop-color="#f7fcff"/>
+      <stop offset="1" stop-color="#c3e9ff"/>
+    </linearGradient>
+    <linearGradient id="landing" x1="0" x2=".75" y1=".25" y2=".72">
+      <stop stop-color="#a2fff3"/>
+      <stop offset="1" stop-color="#47dbf5"/>
+    </linearGradient>
+    <path id="tile" d="M512 72C693 72 784 72 852 125C939 193 952 252 952 512S939 831 852 899C784 952 693 952 512 952S240 952 172 899C85 831 72 772 72 512S85 193 172 125C240 72 331 72 512 72Z"/>
+    <path id="arrow" fill-rule="evenodd" d="M343 292Q343 212 423 212H601Q681 212 681 292V462H749C794 462 810 507 780 536L552 739Q512 776 472 739L244 536C214 507 230 462 275 462H343Z M456 317Q437 306 437 331V518Q437 543 459 531L619 439Q645 424 619 409Z"/>
+    <path id="tray" d="M232 662C232 631 272 621 296 642L459 786Q512 833 565 786L728 642C752 621 792 631 792 662V736Q792 835 686 835H338Q232 835 232 736Z"/>
+  </defs>
+  <use xlink:href="#tile" fill="#13224e" transform="translate(0 12)" opacity=".10"/>
+  <use xlink:href="#tile" fill="url(#ground)" stroke="url(#rim)" stroke-width="6"/>
+  <use xlink:href="#tray" fill="#0e2282" transform="translate(0 8)" opacity=".45"/>
+  <use xlink:href="#tray" fill="url(#landing)"/>
+  <use xlink:href="#arrow" fill="#0c289d" transform="translate(0 13)" opacity=".52"/>
+  <use xlink:href="#arrow" fill="url(#face)"/>
+</svg>
