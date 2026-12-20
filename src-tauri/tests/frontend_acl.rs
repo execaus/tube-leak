@@ -438,6 +438,7 @@ const PLUGIN_PACKAGE_PREFIX: &str = "@tauri-apps/plugin-";
 const DIALOG_OPEN: &str = "plugin:dialog|open";
 const UPDATER_CHECK: &str = "plugin:updater|check";
 const UPDATER_DOWNLOAD_AND_INSTALL: &str = "plugin:updater|download_and_install";
+const RESOURCE_CLOSE: &str = "plugin:resources|close";
 
 /// Что вызывает по IPC привязка из npm-пакета плагина.
 ///
@@ -451,12 +452,21 @@ const UPDATER_DOWNLOAD_AND_INSTALL: &str = "plugin:updater|download_and_install"
 fn plugin_commands_of(plugin: &str, binding: &str) -> Option<&'static [&'static str]> {
     match (plugin, binding) {
         ("dialog", "open") => Some(&[DIALOG_OPEN]),
-        // `check()` возвращает Update; единственный используемый метод
-        // этого объекта — downloadAndInstall(), поэтому импорт требует оба
-        // разрешения. Остальные методы Update остаются закрытыми.
-        ("updater", "check") => Some(&[UPDATER_CHECK, UPDATER_DOWNLOAD_AND_INSTALL]),
+        // `check()` возвращает Update. Его `close()` из @tauri-apps/api/core
+        // вызывает plugin:resources|close, в том числе при повторной
+        // проверке и размонтировании экрана. Это транзитивное требование
+        // нельзя вывести из импортов фронтенда напрямую.
+        ("updater", "check") => {
+            Some(&[UPDATER_CHECK, UPDATER_DOWNLOAD_AND_INSTALL, RESOURCE_CLOSE])
+        }
         _ => None,
     }
+}
+
+#[test]
+fn updater_check_also_requires_resource_close() {
+    let commands = plugin_commands_of("updater", "check").expect("updater.check известен");
+    assert!(commands.contains(&RESOURCE_CLOSE));
 }
 
 /// Разобранный импорт из npm-пакета плагина.
