@@ -62,11 +62,12 @@ pub fn resolve_sidecar_path(name: &str) -> Result<PathBuf, SidecarError> {
             stderr: String::new(),
         })?;
 
-        if exe_dir.ends_with("deps") {
+        let base_dir = if exe_dir.ends_with("deps") {
             exe_dir.parent().unwrap_or(exe_dir)
         } else {
             exe_dir
-        }
+        };
+        base_dir.to_path_buf()
     };
 
     let path = base_dir.join(name);
