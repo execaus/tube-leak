@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onUnmounted, ref, shallowRef } from 'vue'
+import { onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import { check, type Update } from '@tauri-apps/plugin-updater'
 
 const props = defineProps<{ currentVersion: string; queueBusy: boolean }>()
@@ -12,6 +12,7 @@ const checked = ref(false)
 const error = ref('')
 const downloaded = ref(0)
 const total = ref<number | undefined>()
+const dismissedVersion = ref<string | null>(null)
 
 async function releaseUpdate(): Promise<void> {
   const old = available.value
@@ -38,6 +39,10 @@ async function checkForUpdate(): Promise<void> {
   }
 }
 
+onMounted(() => {
+  if (Reflect.get(globalThis, 'isTauri')) void checkForUpdate()
+})
+
 async function installUpdate(): Promise<void> {
   const update = available.value
   if (!update || installing.value || props.queueBusy) return
@@ -63,7 +68,7 @@ async function installUpdate(): Promise<void> {
 <template>
   <section class="settings-screen__field app-update">
     <h3>Обновление приложения</h3>
-    <p>Установлена версия {{ currentVersion }}. Проверка выполняется только по нажатию кнопки.</p>
+    <p>Установлена версия {{ currentVersion }}. Обновления проверяются при запуске приложения и по нажатию кнопки.</p>
     <button
       type="button"
       class="tap-target"
@@ -118,10 +123,54 @@ async function installUpdate(): Promise<void> {
       {{ error }}
     </p>
   </section>
+  <Teleport to="body">
+    <aside
+      v-if="available && dismissedVersion !== available.version"
+      class="app-update-prompt"
+      role="status"
+      aria-label="Доступно обновление приложения"
+    >
+      <strong>Доступна версия {{ available.version }}</strong>
+      <p>Установлена версия {{ currentVersion }}.</p>
+      <p v-if="queueBusy">
+        Установка станет доступна после завершения загрузок.
+      </p>
+      <div class="app-update-prompt__actions">
+        <button
+          type="button"
+          class="tap-target"
+          :disabled="installing || queueBusy"
+          @click="installUpdate"
+        >
+          {{ installing ? 'Устанавливаем…' : 'Скачать и установить' }}
+        </button>
+        <button
+          type="button"
+          class="tap-target"
+          :disabled="installing"
+          @click="dismissedVersion = available.version"
+        >
+          Позже
+        </button>
+      </div>
+      <p v-if="installing && total">
+        Загружено {{ Math.min(100, Math.round(downloaded / total * 100)) }} %.
+      </p>
+      <p
+        v-if="error"
+        role="alert"
+      >
+        {{ error }}
+      </p>
+    </aside>
+  </Teleport>
 </template>
 
 <style scoped>
 .app-update { margin: 1.5rem 0; padding-bottom: 1rem; border-bottom: 1px solid var(--color-border-subtle); }
 .app-update__notes { white-space: pre-wrap; }
 .tap-target { min-height: 40px; padding: 0.5rem 0.75rem; }
+.app-update-prompt { position: fixed; right: 1rem; bottom: 1rem; z-index: 100; width: min(25rem, calc(100vw - 2rem)); padding: 1rem; border: 1px solid var(--color-border-subtle); border-radius: 0.5rem; background: var(--color-surface); box-shadow: 0 0.5rem 2rem var(--color-shadow); }
+.app-update-prompt p { margin: 0.5rem 0; }
+.app-update-prompt__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 </style>
