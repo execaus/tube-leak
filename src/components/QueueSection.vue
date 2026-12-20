@@ -15,6 +15,7 @@ import { computed } from 'vue'
 
 import type { DownloadCommandFailure } from '@/stores/downloadTask'
 import type { QueuePauseReason, QueueTask } from '@/types/generated/queue'
+import { isTerminalQueuePhase } from '@/utils/queueTaskPhase'
 import { toDownloadProgress } from '@/utils/queueTaskProgress'
 import { formatTaskDisplayTitle } from '@/utils/queueTaskTitle'
 import { getResumeBannerText, YT_DLP_UPDATE_PAUSE_TEXT } from '@/utils/queueTexts'
@@ -41,10 +42,6 @@ defineEmits<{
   'dismiss-command-error': []
 }>()
 
-function isTerminalPhase(phase: QueueTask['phase']): boolean {
-  return phase === 'done' || phase === 'failed' || phase === 'cancelled'
-}
-
 /**
  * Активная/терминальная задача рисуется `DownloadPanel` без изменений
  * (дизайн E4, «Пять состояний»): ровно эти пять фаз (не `queued`).
@@ -63,12 +60,12 @@ function aheadCountFor(taskId: string): number {
   return count
 }
 
-const hasTerminalTask = computed(() => props.tasks.some((t) => isTerminalPhase(t.phase)))
+const hasTerminalTask = computed(() => props.tasks.some((t) => isTerminalQueuePhase(t.phase)))
 
 const showSection = computed(() => props.tasks.length > 0 || props.commandError !== undefined)
 
 const resumeBannerText = computed(() =>
-  getResumeBannerText(props.tasks.filter((t) => !isTerminalPhase(t.phase)).length),
+  getResumeBannerText(props.tasks.filter((t) => !isTerminalQueuePhase(t.phase)).length),
 )
 </script>
 
@@ -79,12 +76,12 @@ const resumeBannerText = computed(() =>
   >
     <div class="queue-section__header">
       <h2 class="queue-section__title">
-        Очередь загрузок
+        Мои загрузки
       </h2>
       <button
         v-if="hasTerminalTask"
         type="button"
-        class="tap-target"
+        class="text-button"
         @click="$emit('hide-all-terminal')"
       >
         Скрыть завершённые
@@ -154,10 +151,12 @@ const resumeBannerText = computed(() =>
           v-else
           :display-title="formatTaskDisplayTitle(task.title, task.quality)"
           :plan="task.plan"
+          :thumbnail-url="awaitingContinue ? undefined : task.thumbnailUrl"
+          :quality="task.quality"
           :progress="toDownloadProgress(task)"
           :soft-stall-seconds="softStallSeconds"
           class="queue-section__task"
-          :class="{ 'queue-section__task--active': !isTerminalPhase(task.phase) }"
+          :class="{ 'queue-section__task--active': !isTerminalQueuePhase(task.phase) }"
           @cancel="$emit('cancel', task.taskId)"
           @retry="$emit('retry', task.taskId)"
           @hide="$emit('hide', task.taskId)"
@@ -169,7 +168,7 @@ const resumeBannerText = computed(() =>
 
 <style scoped>
 .queue-section {
-  margin-top: 0.5rem;
+  margin-top: 1.25rem;
 }
 
 .queue-section__header {
@@ -182,15 +181,15 @@ const resumeBannerText = computed(() =>
 
 .queue-section__title {
   margin: 0;
-  font-size: 1rem;
-  font-weight: 600;
+  font-size: 1.2rem;
+  font-weight: 675;
 }
 
 .queue-section__banner {
   padding: 0.75rem;
   margin-bottom: 0.75rem;
   background: var(--color-accent-soft);
-  border-radius: 0.3rem;
+  border-radius: .85rem;
   /*
    * TL-22 ревью: в тёмной теме баннер почти сливается с фоном окна
    * (контраст 1.18:1) — нужна отделяющая рамка. `box-shadow`, а не
@@ -224,12 +223,16 @@ const resumeBannerText = computed(() =>
 }
 
 .queue-section__task {
-  margin-top: 0.5rem;
+  margin-top: .7rem;
+  background: var(--color-surface);
+  border-radius: 1rem;
+  padding: 1.15rem 1.25rem;
+  border: 1px solid var(--color-border);
 }
 
-.queue-section__task--active {
-  border-left: 3px solid var(--color-accent);
-  padding-left: 0.75rem;
+@media (max-width: 36rem) {
+  .queue-section__task { padding: .9rem; }
+  .queue-section__header { flex-wrap: wrap; }
 }
 
 .spinner {

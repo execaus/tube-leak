@@ -67,8 +67,10 @@ async function installUpdate(): Promise<void> {
 
 <template>
   <section class="settings-screen__field app-update">
-    <h3>Обновление приложения</h3>
-    <p>Установлена версия {{ currentVersion }}. Обновления проверяются при запуске приложения и по нажатию кнопки.</p>
+    <div>
+      <h3>Обновление приложения</h3>
+      <p>Установлена версия {{ currentVersion }}.</p>
+    </div>
     <button
       type="button"
       class="tap-target"
@@ -96,7 +98,7 @@ async function installUpdate(): Promise<void> {
       </p>
       <button
         type="button"
-        class="tap-target"
+        class="primary-button"
         :disabled="installing || queueBusy"
         @click="installUpdate"
       >
@@ -167,7 +169,19 @@ async function installUpdate(): Promise<void> {
 </template>
 
 <style scoped>
-.app-update { margin: 1.5rem 0; padding-bottom: 1rem; border-bottom: 1px solid var(--color-border-subtle); }
+.app-update {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .7rem;
+  flex-wrap: wrap;
+  padding-block: 1.3rem;
+  border-bottom: 1px solid var(--color-border);
+}
+.app-update [role] { width: 100%; }
+.app-update [role="alert"] { color: var(--color-error); }
+.app-update p { font-size: .94rem; }
+.app-update [role="status"] button { margin-top: .6rem; }
 .app-update__notes { white-space: pre-wrap; }
 .tap-target { min-height: 40px; padding: 0.5rem 0.75rem; }
 .app-update-prompt { position: fixed; right: 1rem; bottom: 1rem; z-index: 100; width: min(25rem, calc(100vw - 2rem)); padding: 1rem; border: 1px solid var(--color-border-subtle); border-radius: 0.5rem; background: var(--color-surface); box-shadow: 0 0.5rem 2rem var(--color-shadow); }

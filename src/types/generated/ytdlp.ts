@@ -37,11 +37,11 @@ export type YtDlpPrepareErrorKind = "dataDirUnavailable" | "archiveMissing" | "a
  * понадобилась** — на «тёплом» запуске (подготовка уже сделана раньше) не
  * приходит ни одного, и экран подготовки показывать не нужно.
  */
-export type YtDlpPrepareEvent = { stage: YtDlpPrepareStage, percent: number, etaSecs?: number, 
+export type YtDlpPrepareEvent = { stage: YtDlpPrepareStage, percent: number, etaSecs?: number,
 /**
  * Версия yt-dlp, полученная запуском — только при `stage = ready`.
  */
-version?: string, 
+version?: string,
 /**
  * Причина отказа — только при `stage = failed`.
  */
@@ -70,19 +70,19 @@ export type YtDlpPrepareStage = "unpacking" | "warmingUp" | "ready" | "failed";
  * после установки, после обновления приложения с новой версией yt-dlp и
  * после того, как ОС забыла результат проверки подписей.
  */
-export type YtDlpPrepared = { 
+export type YtDlpPrepared = {
 /**
  * Версия yt-dlp, полученная запуском (не из пина).
  */
-version: string, 
+version: string,
 /**
  * Абсолютный путь к исполняемому файлу внутри распакованного дерева.
  */
-path: string, 
+path: string,
 /**
  * Выполнялась ли фактическая работа (распаковка и/или прогрев).
  */
-prepared: boolean, 
+prepared: boolean,
 /**
  * Сколько заняла команда целиком.
  */

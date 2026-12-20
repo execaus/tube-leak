@@ -59,7 +59,7 @@ const statusText = computed(() => getWaitingStatusText(props.aheadCount, props.a
     <div class="queue-waiting-row__actions">
       <button
         type="button"
-        class="tap-target"
+        class="tap-target text-button"
         @click="$emit('cancel')"
       >
         Отменить
@@ -70,37 +70,14 @@ const statusText = computed(() => getWaitingStatusText(props.aheadCount, props.a
 
 <style scoped>
 .queue-waiting-row {
-  padding: 0.75rem 0;
-  border-bottom: 1px solid var(--color-border-subtle);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: .75rem;
 }
-
-.queue-waiting-row__title {
-  margin: 0 0 0.25rem;
-  font-weight: 600;
-}
-
-.queue-waiting-row__status {
-  margin: 0 0 0.5rem;
-  color: var(--color-text-muted);
-}
-
-.queue-waiting-row__actions {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.tap-target {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 40px;
-  min-height: 40px;
-  padding: 0.5rem 0.75rem;
-  box-sizing: border-box;
-}
-
-.tap-target:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
+.queue-waiting-row__title { font-weight: 640; color: var(--color-text); }
+.queue-waiting-row__status { margin-top: .25rem; font-size: .93rem; }
+.queue-waiting-row__actions { grid-column: 2; grid-row: 1 / 3; align-self: center; }
+@media (max-width: 28rem) {
+  .queue-waiting-row { display: block; }
 }
 </style>

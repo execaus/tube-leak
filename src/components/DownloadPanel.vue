@@ -4,18 +4,24 @@
  * внутри «Скачивание», пауза перед повтором, терминальные состояния
  * Done/Failed/Cancelled.
  *
- * Чисто презентационный компонент — состояние и IPC-вызовы живут в
- * `useDownloadTaskStore` (`src/stores/downloadTask.ts`), сюда приходят уже
- * готовые пропсы; клики наверх эмитятся, ничего не вызывается напрямую.
- * Это тот же приём, что `ProbeErrorBlock`/`VideoCard` в эпике E2 — панель
- * тестируется пропсами, без мока `invoke`.
+ * Состояние загрузки и управление очередью приходят от родителя.
+ * Для перехода к готовому файлу используем идентификатор записи истории.
  *
  * `displayTitle` — снимок «название + качество», сделанный в момент клика
  * «Скачать» (требование С-13/TL-45 п.6): пропс, а не что-то, читаемое из
  * карточки повторно, поэтому компонент переживает замену карточки без
  * каких-либо изменений здесь.
  */
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+
+import { useHistoryStore } from '@/stores/history'
+import type { SelectedQuality } from '@/types/generated/queue'
+import { qualityLabel } from '@/utils/qualityLabel'
+import { getHistoryUnavailableText } from '@/utils/historyUnavailableTexts'
+import { getShowInFolderErrorText, HISTORY_ROW_GONE_TEXT } from '@/utils/historyShowInFolderTexts'
+
+import AppIcon from './AppIcon.vue'
+import VideoThumbnail from './VideoThumbnail.vue'
 
 import type { DownloadPlan, DownloadProgress } from '@/types/generated/download'
 import { assertNever } from '@/utils/assertNever'
@@ -26,6 +32,8 @@ import { getDownloadErrorText } from '@/utils/downloadErrorTexts'
 
 const props = defineProps<{
   displayTitle: string
+  thumbnailUrl?: string
+  quality?: SelectedQuality
   plan: DownloadPlan
   progress: DownloadProgress
   /**
@@ -41,6 +49,29 @@ const emit = defineEmits<{
   retry: []
   hide: []
 }>()
+
+const revealError = ref('')
+const revealing = ref(false)
+
+// Ядро принимает только идентификатор сохранённой записи. Имя и путь
+// предназначены для показа и не служат основанием для открытия файла.
+async function reveal(id: string): Promise<void> {
+  if (revealing.value) return
+  const history = useHistoryStore()
+  revealing.value = true
+  revealError.value = ''
+  try {
+    await history.showInFolder({ id })
+    const failure = history.showInFolderErrors[id]
+    if (history.availability) revealError.value = getHistoryUnavailableText(history.availability.reason)
+    else if (failure?.kind === 'goneFromHistory') revealError.value = HISTORY_ROW_GONE_TEXT
+    else if (failure) {
+      revealError.value = failure.kind ? getShowInFolderErrorText(failure).title : 'Не удалось открыть папку.'
+    }
+  } finally {
+    revealing.value = false
+  }
+}
 
 type StepKey = 'preparing' | 'downloading' | 'merging' | 'done'
 
@@ -192,13 +223,26 @@ const showDetailsToggle = computed(() => {
 </script>
 
 <template>
-  <div class="download-panel">
-    <p class="download-panel__title">
-      {{ displayTitle }}
-    </p>
+  <div
+    class="download-panel"
+    :class="[`download-panel--${progress.phase}`, { 'download-panel--working': !isTerminal }]"
+  >
+    <div
+      v-if="progress.phase !== 'done'"
+      class="download-panel__intro"
+    >
+      <VideoThumbnail
+        v-if="!isTerminal"
+        :src="thumbnailUrl"
+        alt=""
+      />
+      <p class="download-panel__title">
+        {{ displayTitle }}
+      </p>
+    </div>
 
     <template v-if="!isTerminal">
-      <ol class="download-panel__steps">
+      <ol class="download-panel__steps visually-hidden">
         <li
           v-for="step in steps"
           :key="step.key"
@@ -223,7 +267,7 @@ const showDetailsToggle = computed(() => {
             class="spinner"
             aria-hidden="true"
           >○</span>
-          Готовим загрузку — yt-dlp запускается…
+          Готовим загрузку…
         </p>
       </template>
 
@@ -238,6 +282,7 @@ const showDetailsToggle = computed(() => {
           v-if="progress.percent !== undefined"
           class="download-panel__bar"
           role="progressbar"
+          aria-label="Скачивание"
           aria-valuemin="0"
           aria-valuemax="100"
           :aria-valuenow="progress.percent"
@@ -281,6 +326,7 @@ const showDetailsToggle = computed(() => {
           v-if="progress.percent !== undefined"
           class="download-panel__bar"
           role="progressbar"
+          aria-label="Скачивание"
           aria-valuemin="0"
           aria-valuemax="100"
           aria-busy="true"
@@ -329,7 +375,7 @@ const showDetailsToggle = computed(() => {
       <div class="download-panel__actions">
         <button
           type="button"
-          class="tap-target"
+          class="text-button"
           @click="emit('cancel')"
         >
           Отменить
@@ -339,19 +385,41 @@ const showDetailsToggle = computed(() => {
 
     <template v-else-if="progress.phase === 'done'">
       <section
-        class="download-panel__terminal"
+        class="download-panel__terminal done-row"
         role="status"
       >
-        <p class="download-panel__terminal-title">
-          ✓ Готово
-        </p>
-        <p class="download-panel__row download-panel__row--wrap">
-          «{{ progress.fileName }}» сохранён в папке {{ getFolderDisplayText(progress.folderDisplay) }}.
-        </p>
-        <div class="download-panel__actions">
+        <VideoThumbnail
+          :src="thumbnailUrl"
+          alt=""
+        />
+        <div class="done-info">
+          <p class="check">
+            <AppIcon name="done" />Файл сохранён
+          </p>
+          <strong>{{ progress.fileName }}</strong>
+          <p class="path">
+            <span v-if="quality">{{ qualityLabel(quality) }}. </span>Папка {{ getFolderDisplayText(progress.folderDisplay) }}.
+          </p>
+          <p
+            v-if="revealError"
+            class="download-panel__stall"
+          >
+            {{ revealError }}
+          </p>
+        </div>
+        <div class="done-actions">
+          <button
+            v-if="progress.historyId"
+            type="button"
+            class="primary-button"
+            :disabled="revealing"
+            @click="reveal(progress.historyId)"
+          >
+            <AppIcon name="folder" />Показать в папке
+          </button>
           <button
             type="button"
-            class="tap-target"
+            class="text-button"
             @click="emit('hide')"
           >
             Скрыть
@@ -390,14 +458,14 @@ const showDetailsToggle = computed(() => {
           <button
             v-if="progress.error.retryable"
             type="button"
-            class="tap-target"
+            class="primary-button"
             @click="emit('retry')"
           >
             Повторить
           </button>
           <button
             type="button"
-            class="tap-target"
+            class="text-button"
             @click="emit('hide')"
           >
             Скрыть
@@ -420,7 +488,7 @@ const showDetailsToggle = computed(() => {
         <div class="download-panel__actions">
           <button
             type="button"
-            class="tap-target"
+            class="text-button"
             @click="emit('hide')"
           >
             Скрыть
@@ -432,54 +500,58 @@ const showDetailsToggle = computed(() => {
 </template>
 
 <style scoped>
-.download-panel {
-  margin-top: 0.75rem;
+.download-panel--working {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .45rem .8rem;
 }
-
-.download-panel__title {
-  margin: 0 0 0.5rem;
-  font-weight: 600;
+.download-panel--working .download-panel__intro { grid-column: 1 / -1; margin-bottom: .25rem; }
+.download-panel--working .download-panel__percent {
+  margin: 0;
+  text-align: right;
+  max-width: 9rem;
 }
-
-.download-panel__steps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin: 0 0 0.75rem;
-  padding: 0;
-  list-style: none;
+.download-panel--working .download-panel__actions { margin: 0; justify-content: flex-end; }
+.download-panel--working .download-panel__row { margin: 0; }
+.download-panel__intro { display: flex; align-items: center; gap: 1rem; margin-bottom: .8rem; }
+.download-panel__intro .thumb { width: 7.8rem; }
+.download-panel__title { font-size: 1.075rem; font-weight: 660; color: var(--color-text); }
+.download-panel--failed.download-panel { background: var(--color-warning); border-color: transparent; }
+.download-panel--failed .download-panel__terminal-title { color: var(--color-error); }
+.download-panel--done.download-panel { padding: .7rem .85rem; }
+.done-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: .75rem;
+  align-items: center;
 }
-
-.download-panel__step {
+.done-row .thumb { width: 5.8rem; }
+.done-info { min-width: 0; }
+.check {
   display: flex;
   align-items: center;
-  gap: 0.3rem;
-  color: var(--color-text-subtle);
+  gap: .3rem;
+  font-size: .9rem;
+  font-weight: 640;
+  color: var(--color-success);
 }
-
-.download-panel__step--current {
-  color: var(--color-text-strong);
-  font-weight: 600;
+.check svg { width: 1.1rem; height: 1.1rem; }
+.done-info strong { display: block; margin-top: .2rem; font-size: .95rem; line-height: 1.25; }
+.path { margin-top: .2rem; font-size: .85rem; }
+.done-actions { display: flex; flex-direction: column; align-items: flex-end; gap: .1rem; }
+.done-actions .primary-button { min-height: 2.625rem; padding: .55rem .7rem; font-size: .85rem; }
+@media (max-width: 45rem) {
+  .done-row .thumb { width: 5.5rem; }
+  .done-row { grid-template-columns: auto minmax(0, 1fr); }
+  .done-actions { grid-column: 2; flex-direction: row; align-items: center; flex-wrap: wrap; }
 }
-
-.download-panel__step--done {
-  color: var(--color-text-muted);
+@media (max-width: 36rem) {
+  .download-panel__intro .thumb { width: 5.5rem; }
+  .done-row .thumb { width: 4.6rem; }
+  .done-row { gap: .45rem .65rem; }
+  .done-actions { grid-column: 1 / -1; }
 }
-
-.download-panel__step:not(:last-child)::after {
-  content: '→';
-  margin-left: 0.4rem;
-  /*
-   * Отдельный токен, а не `--color-text-faint` (ревью TL-22, Б-2): у
-   * стрелки-разделителя был свой оттенок (`#aaa`), чуть светлее, чем у
-   * плейсхолдера превью (`#999`) — совпадение по смыслу («едва заметно»),
-   * а не по значению. `--color-text-faint` держит светлое значение `#999`
-   * ради VideoThumbnail; сюда нужен именно `#aaa`, иначе светлая тема
-   * меняется на пиксель.
-   */
-  color: var(--color-text-decorative);
-}
-
 .download-panel__bar {
   width: 100%;
   height: 0.6rem;
@@ -495,8 +567,9 @@ const showDetailsToggle = computed(() => {
 }
 
 .download-panel__percent {
-  margin: 0.35rem 0 0;
-  font-weight: 600;
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
 }
 
 .download-panel__row {
@@ -505,25 +578,6 @@ const showDetailsToggle = computed(() => {
   gap: 0.4rem;
   margin: 0.35rem 0 0;
   color: var(--color-text-secondary);
-}
-
-/*
- * Модификатор для строк, которые могут содержать длинный путь без
- * пробелов (TL-95, Done: `folderDisplay` с кастомной папкой). Путь не
- * сокращается (см. `getFolderDisplayText`), поэтому раскладку защищает
- * только CSS: `display: block` вместо строкового флекса (тут нет иконки
- * рядом с текстом, гнать его во флекс-строку незачем) и
- * `overflow-wrap: anywhere`, чтобы длинная последовательность без
- * пробелов переносилась посимвольно, а не раздвигала панель. Решение
- * дизайном не покрыто (документ молчит про перенос длинного пути в
- * панели, в отличие от пути в настройках/истории — там про сокращение
- * сказано явно, про перенос нет), поэтому выбран самый предсказуемый
- * вариант, а не многоточие с `title`, которое прятало бы факт вместо
- * того, чтобы его показывать.
- */
-.download-panel__row--wrap {
-  display: block;
-  overflow-wrap: anywhere;
 }
 
 .download-panel__stall {
@@ -568,18 +622,4 @@ const showDetailsToggle = computed(() => {
   }
 }
 
-.tap-target {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 40px;
-  min-height: 40px;
-  padding: 0.5rem 0.75rem;
-  box-sizing: border-box;
-}
-
-.tap-target:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-}
 </style>

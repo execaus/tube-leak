@@ -66,16 +66,16 @@ export type FolderProblem = "notAbsolute" | "notFound" | "notADirectory" | "noAc
  * `settings_fields_patch_keys_and_reset_marks_are_one_list` в тестах ниже.
  * Он сверяет эти ключи с [`SettingsField`] и с [`SettingsPatch`].
  */
-export type Settings = { 
+export type Settings = {
 /**
  * Куда класть готовые файлы. Умолчание — `system`.
  */
-destinationFolder: DestinationFolder, 
+destinationFolder: DestinationFolder,
 /**
  * Шаблон основы имени файла из белого списка переменных `{title}`,
  * `{id}`, `{quality}`, `{date}` (Ф-12). Умолчание — `{title}`.
  */
-nameTemplate: string, 
+nameTemplate: string,
 /**
  * Предел попыток на задачу, от 1 до 20 включительно. Умолчание — 8,
  * откалиброванное в E3 (`crate::download::retry::MAX_ATTEMPTS`).
@@ -135,29 +135,29 @@ export type SettingsPatch = { "destinationFolder": DestinationFolder } | { "name
  * сохранения любого поля в этом сеансе. Отсюда следствие: в успешном ответе
  * `settings_set` они всегда пусты и `false`.
  */
-export type SettingsView = { 
+export type SettingsView = {
 /**
  * Действующие настройки — то, что прочитает следующая стартующая
  * задача (Ф-14).
  */
-settings: Settings, 
+settings: Settings,
 /**
  * Умолчания тех же трёх полей. Сверх дизайна, см. пункт 5 шапки
  * секции: по ним «Сбросить» отправляет значение, а интерфейс решает,
  * показывать ли кнопку.
  */
-defaults: Settings, 
+defaults: Settings,
 /**
  * Поля, которые при чтении файла оказались недопустимыми и заменены
  * умолчанием (Ф-9). Порядок не значим, повторов нет.
  */
-resetFields: Array<SettingsField>, 
+resetFields: Array<SettingsField>,
 /**
  * Файл не прочитался целиком (не JSON, чужая версия формата). Тогда
  * все поля — умолчания, а `resetFields` пуст: пострадал сам факт
  * чтения, а не отдельные значения (дизайн E5, пункт 3).
  */
-wholeFileReset: boolean, 
+wholeFileReset: boolean,
 /**
  * Существует ли папка назначения прямо сейчас. Это одна дешёвая
  * проверка на момент запроса, фонового слежения нет (С-6, Н-3).

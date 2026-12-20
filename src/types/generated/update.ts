@@ -91,7 +91,7 @@ export type YtDlpUpdatePercent = number;
  *
  * Почему одно значение на снимок и на событие — см. шапку секции.
  */
-export type YtDlpUpdateSnapshot = { 
+export type YtDlpUpdateSnapshot = {
 /**
  * Версия известно-хорошей установки, если она отличается от
  * активной, — подпись кнопки «Вернуться к …».
@@ -100,7 +100,7 @@ export type YtDlpUpdateSnapshot = {
  * установка на диске одна. Именно отсутствует, а не приезжает
  * пустой строкой — кнопки в этом состоянии нет вовсе (дизайн E6).
  */
-rollbackTarget?: string, 
+rollbackTarget?: string,
 /**
  * Проекция [`YtDlpUpdateStatus::busy`]: обе кнопки блока неактивны.
  *

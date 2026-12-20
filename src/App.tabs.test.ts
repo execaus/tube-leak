@@ -223,8 +223,8 @@ describe('App — панель вкладок (TL-92, дизайн E5 «Нави
     const wrapper = await mountReady()
 
     const tabs = wrapper.findAll('[role="tab"]')
-    expect(tabs.map((t) => t.text())).toStrictEqual(['Главный', 'История', 'Настройки', 'О программе'])
-    expect(tabButton(wrapper, 'Главный').attributes('aria-selected')).toBe('true')
+    expect(tabs.map((t) => t.text())).toStrictEqual(['Загрузки', 'История', 'Настройки', 'О программе'])
+    expect(tabButton(wrapper, 'Загрузки').attributes('aria-selected')).toBe('true')
     expect(tabButton(wrapper, 'История').attributes('aria-selected')).toBe('false')
     expect(tabButton(wrapper, 'Настройки').attributes('aria-selected')).toBe('false')
     expect(tabButton(wrapper, 'О программе').attributes('aria-selected')).toBe('false')
@@ -237,7 +237,7 @@ describe('App — панель вкладок (TL-92, дизайн E5 «Нави
     // «Главный» показывает ровно то, что показывал бы без вкладок (дизайн,
     // пункт 1): версия и все три строки sidecar видны сразу, как в E1
     // (deno — с TL-111).
-    expect(wrapper.text()).toContain('версия 0.1.6')
+    expect(wrapper.text()).toContain('версия 0.2.0')
     expect(wrapper.text()).toContain('2026.08.20')
     expect(wrapper.text()).toContain('7.1')
     expect(wrapper.text()).toContain('2.9.6')
@@ -278,7 +278,7 @@ describe('App — панель вкладок (TL-92, дизайн E5 «Нави
     await wrapper.vm.$nextTick()
 
     expect(tabButton(wrapper, 'История').attributes('aria-selected')).toBe('true')
-    expect(tabButton(wrapper, 'Главный').attributes('aria-selected')).toBe('false')
+    expect(tabButton(wrapper, 'Загрузки').attributes('aria-selected')).toBe('false')
     expect(tabPanel(wrapper, 'tabpanel-history').isVisible()).toBe(true)
     expect(tabPanel(wrapper, 'tabpanel-main').isVisible()).toBe(false)
     expect(wrapper.text()).toContain('История пуста. Здесь появятся ролики после первой завершённой загрузки.')
@@ -327,7 +327,7 @@ describe('App — панель вкладок (TL-92, дизайн E5 «Нави
     // зелёным, даже если бы `App.vue` вовсе не прокинул `:report` в
     // `AboutScreen` (воспроизведено и проверено этим же прогоном при
     // ревью: убрать проп — тест на нескоупленном тексте не заметил бы).
-    expect(aboutPanel.text()).toContain('tube-leak 0.1.6')
+    expect(aboutPanel.text()).toContain('tube-leak 0.2.0')
     expect(aboutPanel.text()).toContain('GPL v3')
     expect(aboutPanel.text()).toContain('2026.08.20')
 
@@ -359,12 +359,12 @@ describe('App — панель вкладок (TL-92, дизайн E5 «Нави
     await tabButton(wrapper, 'История').trigger('click')
     await wrapper.vm.$nextTick()
 
-    const backButton = wrapper.findAll('button').find((b) => b.text() === 'На главный')
+    const backButton = wrapper.findAll('button').find((b) => b.text() === 'К загрузкам')
     expect(backButton).toBeDefined()
     await backButton?.trigger('click')
     await wrapper.vm.$nextTick()
 
-    expect(tabButton(wrapper, 'Главный').attributes('aria-selected')).toBe('true')
+    expect(tabButton(wrapper, 'Загрузки').attributes('aria-selected')).toBe('true')
     expect(tabPanel(wrapper, 'tabpanel-main').isVisible()).toBe(true)
     expect(document.activeElement).toBe(wrapper.get('h1').element)
   })
@@ -404,7 +404,7 @@ describe('App — клавиатура вкладок: стрелки, Home/End 
     expect(document.activeElement).toBe(wrapper.get('#tab-about').element)
 
     await pressOnFocused('ArrowRight')
-    expect(tabButton(wrapper, 'Главный').attributes('aria-selected')).toBe('true')
+    expect(tabButton(wrapper, 'Загрузки').attributes('aria-selected')).toBe('true')
     expect(document.activeElement).toBe(wrapper.get('#tab-main').element)
   })
 
@@ -426,7 +426,7 @@ describe('App — клавиатура вкладок: стрелки, Home/End 
     expect(document.activeElement).toBe(wrapper.get('#tab-about').element)
 
     await pressOnFocused('Home')
-    expect(tabButton(wrapper, 'Главный').attributes('aria-selected')).toBe('true')
+    expect(tabButton(wrapper, 'Загрузки').attributes('aria-selected')).toBe('true')
     expect(document.activeElement).toBe(wrapper.get('#tab-main').element)
   })
 
@@ -446,7 +446,7 @@ describe('App — клавиатура вкладок: стрелки, Home/End 
     focusTab(wrapper, 'main')
 
     await pressOnFocused('Tab')
-    expect(tabButton(wrapper, 'Главный').attributes('aria-selected')).toBe('true')
+    expect(tabButton(wrapper, 'Загрузки').attributes('aria-selected')).toBe('true')
   })
 
   it('ArrowUp/ArrowDown are left alone — tablist is horizontal, browser scrolling must not be blocked (Н-4)', async () => {
@@ -458,13 +458,13 @@ describe('App — клавиатура вкладок: стрелки, Home/End 
     target.dispatchEvent(down)
     await flushPromises()
     expect(down.defaultPrevented).toBe(false)
-    expect(tabButton(wrapper, 'Главный').attributes('aria-selected')).toBe('true')
+    expect(tabButton(wrapper, 'Загрузки').attributes('aria-selected')).toBe('true')
 
     const up = new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true })
     target.dispatchEvent(up)
     await flushPromises()
     expect(up.defaultPrevented).toBe(false)
-    expect(tabButton(wrapper, 'Главный').attributes('aria-selected')).toBe('true')
+    expect(tabButton(wrapper, 'Загрузки').attributes('aria-selected')).toBe('true')
   })
 })
 
@@ -474,14 +474,14 @@ describe('App — клик по вкладке: фокус (TL-92, правки 
     const mainButtonEl = focusTab(wrapper, 'main')
     expect(document.activeElement).toBe(mainButtonEl)
 
-    await tabButton(wrapper, 'Главный').trigger('click')
+    await tabButton(wrapper, 'Загрузки').trigger('click')
     await wrapper.vm.$nextTick()
 
     // Мутация (doc-комментарий `selectTab` в `App.vue`): убрать защиту
     // «тот же таб — не трогать фокус» — и фокус уедет на `<h1>`, хотя
     // никакого настоящего переключения не произошло.
     expect(document.activeElement).toBe(mainButtonEl)
-    expect(tabButton(wrapper, 'Главный').attributes('aria-selected')).toBe('true')
+    expect(tabButton(wrapper, 'Загрузки').attributes('aria-selected')).toBe('true')
   })
 })
 
@@ -559,7 +559,7 @@ describe('App — строка состояния очереди под вкла
     expect(bullet.exists()).toBe(true)
     expect(bullet.text()).toBe('●')
 
-    await tabButton(wrapper, 'Главный').trigger('click')
+    await tabButton(wrapper, 'Загрузки').trigger('click')
     await wrapper.vm.$nextTick()
     expect(wrapper.find('.queue-status-row').exists()).toBe(false)
   })
@@ -733,7 +733,7 @@ describe('App — живая зона строки статуса (TL-92, пра
         } satisfies QueueSnapshot),
     })
     const wrapper = await mountReady()
-    expect(tabButton(wrapper, 'Главный').attributes('aria-selected')).toBe('true')
+    expect(tabButton(wrapper, 'Загрузки').attributes('aria-selected')).toBe('true')
     expect(wrapper.get('.queue-status-announcer').text()).toBe('')
 
     emitQueueChanged({
@@ -808,7 +808,7 @@ describe('App — живая зона строки статуса (TL-92, пра
     await tabButton(wrapper, 'История').trigger('click')
     await wrapper.vm.$nextTick()
 
-    const backButton = wrapper.findAll('button').find((b) => b.text() === 'На главный')
+    const backButton = wrapper.findAll('button').find((b) => b.text() === 'К загрузкам')
     expect(backButton).toBeDefined()
     ;(backButton!.element as HTMLElement).focus()
     expect(document.activeElement).toBe(backButton!.element)
@@ -993,7 +993,7 @@ describe('App — живая зона исходов (TL-98, issue #105)', () =>
           rejectStart = reject
         }),
     )
-    await wrapper.findAll('button').find((b) => b.text() === 'Скачать')?.trigger('click')
+    await wrapper.get('.video-card__download')?.trigger('click')
     await wrapper.vm.$nextTick()
 
     // Ушли с «Главного» до того, как команда постановки разрешилась —
@@ -1016,7 +1016,7 @@ describe('App — живая зона исходов (TL-98, issue #105)', () =>
       queue_state: () => Promise.resolve(oneActiveTaskSnapshot),
     })
     const wrapper = await mountReady()
-    expect(tabButton(wrapper, 'Главный').attributes('aria-selected')).toBe('true')
+    expect(tabButton(wrapper, 'Загрузки').attributes('aria-selected')).toBe('true')
 
     emitQueueChanged({
       tasks: [
@@ -1069,7 +1069,7 @@ describe('App — живая зона исходов (TL-98, issue #105)', () =>
     await wrapper.vm.$nextTick()
     expect(wrapper.get('.queue-outcome-announcer').text()).toBe('«Ролик A» — не удалось')
 
-    await tabButton(wrapper, 'Главный').trigger('click')
+    await tabButton(wrapper, 'Загрузки').trigger('click')
     await wrapper.vm.$nextTick()
 
     expect(wrapper.get('.queue-outcome-announcer').text()).toBe('')
@@ -1183,7 +1183,7 @@ describe('App — живая зона исходов (TL-98, issue #105)', () =>
     const wrapper = await mountReady()
     await probeAndSelect(wrapper, 'https://youtu.be/a', resultA)
     invokeMock.mockImplementationOnce(() => Promise.resolve(started))
-    await wrapper.findAll('button').find((b) => b.text() === 'Скачать')?.trigger('click')
+    await wrapper.get('.video-card__download')?.trigger('click')
     await flushPromises()
 
     await tabButton(wrapper, 'История').trigger('click')
@@ -1227,7 +1227,7 @@ describe('App — живая зона исходов (TL-98, issue #105)', () =>
     })
     // Не ждём между событием и кликом — оба попадают в один и тот же тик,
     // до флаша watch'а по умолчанию (`flush: 'pre'`).
-    void tabButton(wrapper, 'Главный').trigger('click')
+    void tabButton(wrapper, 'Загрузки').trigger('click')
     await wrapper.vm.$nextTick()
 
     expect(wrapper.get('.queue-outcome-announcer').text()).toBe('')
@@ -1263,7 +1263,7 @@ describe('App — К-14: переключение вкладок не теряе
 
     await tabButton(wrapper, 'История').trigger('click')
     await wrapper.vm.$nextTick()
-    await tabButton(wrapper, 'Главный').trigger('click')
+    await tabButton(wrapper, 'Загрузки').trigger('click')
     await wrapper.vm.$nextTick()
 
     // Мутация, доказывающая тест (doc-комментарий брифа TL-92): замена
@@ -1278,7 +1278,7 @@ describe('App — К-14: переключение вкладок не теряе
     const wrapper = await mountReady()
     await probeAndSelect(wrapper, 'https://youtu.be/a', resultA)
     invokeMock.mockImplementationOnce(() => Promise.resolve(started))
-    await wrapper.findAll('button').find((b) => b.text() === 'Скачать')?.trigger('click')
+    await wrapper.get('.video-card__download')?.trigger('click')
     await flushPromises()
     emitProgress({ taskId: 'task-1', phase: 'downloading', state: 'running', percent: 10 })
     await wrapper.vm.$nextTick()
@@ -1297,7 +1297,7 @@ describe('App — К-14: переключение вкладок не теряе
     await wrapper.vm.$nextTick()
     expect(wrapper.text()).toContain('«Ролик A» — Только аудио · Скачивание · 55 %')
 
-    await tabButton(wrapper, 'Главный').trigger('click')
+    await tabButton(wrapper, 'Загрузки').trigger('click')
     await wrapper.vm.$nextTick()
 
     // Возврат на «Главный» показывает актуальный (55 %), а не замороженный
@@ -1341,7 +1341,7 @@ describe('App — К-14: переключение вкладок не теряе
 
     const historyPageCallsBefore = invokeMock.mock.calls.filter(([cmd]) => cmd === 'history_page').length
 
-    await tabButton(wrapper, 'Главный').trigger('click')
+    await tabButton(wrapper, 'Загрузки').trigger('click')
     await wrapper.vm.$nextTick()
     await tabButton(wrapper, 'История').trigger('click')
     await flushPromises()
@@ -1423,7 +1423,7 @@ describe('App — диалог подтверждения выхода с нег
 describe('App — атрибуты ARIA панели вкладок (TL-92, правки ревью, С-2; четвёртая вкладка добавлена TL-128)', () => {
   it('roving tabindex: the active tab is 0, the other three are -1, and it moves with the selection', async () => {
     const wrapper = await mountReady()
-    expect(tabButton(wrapper, 'Главный').attributes('tabindex')).toBe('0')
+    expect(tabButton(wrapper, 'Загрузки').attributes('tabindex')).toBe('0')
     expect(tabButton(wrapper, 'История').attributes('tabindex')).toBe('-1')
     expect(tabButton(wrapper, 'Настройки').attributes('tabindex')).toBe('-1')
     expect(tabButton(wrapper, 'О программе').attributes('tabindex')).toBe('-1')
@@ -1431,7 +1431,7 @@ describe('App — атрибуты ARIA панели вкладок (TL-92, пр
     await tabButton(wrapper, 'История').trigger('click')
     await wrapper.vm.$nextTick()
 
-    expect(tabButton(wrapper, 'Главный').attributes('tabindex')).toBe('-1')
+    expect(tabButton(wrapper, 'Загрузки').attributes('tabindex')).toBe('-1')
     expect(tabButton(wrapper, 'История').attributes('tabindex')).toBe('0')
     expect(tabButton(wrapper, 'Настройки').attributes('tabindex')).toBe('-1')
     expect(tabButton(wrapper, 'О программе').attributes('tabindex')).toBe('-1')
@@ -1442,7 +1442,7 @@ describe('App — атрибуты ARIA панели вкладок (TL-92, пр
     await tabButton(wrapper, 'Настройки').trigger('click')
     await wrapper.vm.$nextTick()
 
-    expect(tabButton(wrapper, 'Главный').attributes('aria-selected')).toBe('false')
+    expect(tabButton(wrapper, 'Загрузки').attributes('aria-selected')).toBe('false')
     expect(tabButton(wrapper, 'История').attributes('aria-selected')).toBe('false')
     expect(tabButton(wrapper, 'Настройки').attributes('aria-selected')).toBe('true')
     expect(tabButton(wrapper, 'О программе').attributes('aria-selected')).toBe('false')
@@ -1450,7 +1450,7 @@ describe('App — атрибуты ARIA панели вкладок (TL-92, пр
 
   it('aria-controls on each tab is exactly the id of its own panel', async () => {
     const wrapper = await mountReady()
-    expect(tabButton(wrapper, 'Главный').attributes('aria-controls')).toBe('tabpanel-main')
+    expect(tabButton(wrapper, 'Загрузки').attributes('aria-controls')).toBe('tabpanel-main')
     expect(tabButton(wrapper, 'История').attributes('aria-controls')).toBe('tabpanel-history')
     expect(tabButton(wrapper, 'Настройки').attributes('aria-controls')).toBe('tabpanel-settings')
     expect(tabButton(wrapper, 'О программе').attributes('aria-controls')).toBe('tabpanel-about')
@@ -1470,30 +1470,9 @@ describe('App — атрибуты ARIA панели вкладок (TL-92, пр
   })
 })
 
-/**
- * Н-1 (правки ревью TL-92, второй, затем третий раунд) — под панелью
- * вкладок должна быть одна линия, не две. Раньше нижняя граница `.tabs`
- * шла вместе с безусловным `<hr class="screen__divider">` сразу следом —
- * визуально две черты почти вплотную.
- *
- * Проверка структурная (соседство узлов через обход DOM), не через
- * вычисленные CSS-стили: `<style scoped>` компонента не гарантированно
- * применяется к дереву в jsdom так же, как в браузере, а соседство тегов
- * — факт разметки независимо от того, применились ли стили.
- *
- * Третий раунд: `querySelector('.tabs + hr')` проверяет только
- * непосредственного соседа `.tabs`, а с TL-92 (правки ревью, третий
- * раунд, Н-3/Б-3) сразу за `.tabs` всегда стоит постоянный `<p
- * class="queue-status-announcer">` живой зоны — `<hr>`, вставленный сразу
- * после этого `<p>` (а не после `.tabs` напрямую), для прежней проверки
- * невидим. {@link dividersBetweenTabsAndFirstPanel} вместо этого обходит
- * все соседние узлы от `.tabs` до первой секции `[role="tabpanel"]`
- * (первая из трёх всегда «Главный» — они все время в DOM, `v-show`, не
- * `v-if`, К-14) и считает `<hr>` среди них — не важно, к какому именно
- * промежуточному узлу он приклеен.
- */
+/** Линия принадлежит шапке. Перед полями не должно быть второго разделителя. */
 function dividersBetweenTabsAndFirstPanel(wrapper: Awaited<ReturnType<typeof mountReady>>): number {
-  const tabsEl = wrapper.get('.tabs').element
+  const tabsEl = wrapper.get('.topbar').element
   let node = tabsEl.nextElementSibling
   let count = 0
   while (node && node.getAttribute('role') !== 'tabpanel') {
@@ -1509,7 +1488,7 @@ describe('App — одна линия под вкладками, не две (TL
     expect(dividersBetweenTabsAndFirstPanel(wrapper)).toBe(0)
   })
 
-  it('exactly one divider appears between .tabs and the first panel when the status row is shown', async () => {
+  it('the status banner goes directly above the panel without a second divider', async () => {
     routeInvoke({
       prepare_ytdlp: () => Promise.resolve(preparedWarm),
       check_sidecar: () => Promise.resolve(okReport),
@@ -1525,8 +1504,8 @@ describe('App — одна линия под вкладками, не две (TL
     await tabButton(wrapper, 'История').trigger('click')
     await wrapper.vm.$nextTick()
 
-    expect(dividersBetweenTabsAndFirstPanel(wrapper)).toBe(1)
-    expect(wrapper.find('.queue-status-row + hr').exists()).toBe(true)
+    expect(dividersBetweenTabsAndFirstPanel(wrapper)).toBe(0)
+    expect(wrapper.find('.queue-status-row + [role="tabpanel"]').exists()).toBe(true)
   })
 })
 
@@ -1565,7 +1544,7 @@ describe('App — фокус после «Удалить»/«Очистить» 
     await flushPromises()
 
     invokeMock.mockResolvedValueOnce(undefined)
-    await wrapper.findAll('button').find((b) => b.text() === 'Удалить')?.trigger('click')
+    await wrapper.findAll('button').find((b) => b.text() === 'Убрать из истории')?.trigger('click')
     await flushPromises()
 
     expect(wrapper.findAll('.history-screen__entry')).toHaveLength(0)
@@ -1582,7 +1561,7 @@ describe('App — фокус после «Удалить»/«Очистить» 
     await tabButton(wrapper, 'История').trigger('click')
     await flushPromises()
 
-    await wrapper.findAll('button').find((b) => b.text() === 'Очистить')?.trigger('click')
+    await wrapper.findAll('button').find((b) => b.text() === 'Очистить историю')?.trigger('click')
     invokeMock.mockResolvedValueOnce(undefined)
     await wrapper.findAll('button').find((b) => b.text() === 'Очистить всё')?.trigger('click')
     await flushPromises()

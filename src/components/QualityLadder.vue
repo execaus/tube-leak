@@ -60,6 +60,18 @@ function select(index: number): void {
   selectedIndex.value = index
   emit('update:selected', props.items[index])
 }
+
+function description(item: QualityItem): string {
+  if (item.kind === 'audioOnly') return 'Звук без видео'
+  if (item.kind === 'maxAvailable') return ''
+  switch (item.heightPx) {
+    case 2160: return '4K для большого экрана'
+    case 1440: return 'Очень чёткое видео'
+    case 1080: return 'Хорошо для компьютера'
+    case 720: return props.items.some((other) => (other.heightPx ?? 0) > 720) ? 'Занимает меньше места' : 'Видео в HD'
+    default: return ''
+  }
+}
 </script>
 
 <template>
@@ -81,6 +93,10 @@ function select(index: number): void {
         @change="select(index)"
       >
       <span class="ladder__label">{{ qualityLabel(item) }}</span>
+      <span
+        v-if="description(item)"
+        class="ladder__description"
+      >{{ description(item) }}</span>
       <span class="ladder__size">{{ formatApproxSize(item.size) }}</span>
     </label>
   </div>
@@ -88,42 +104,35 @@ function select(index: number): void {
 
 <style scoped>
 .ladder {
-  display: flex;
-  flex-direction: column;
-  margin-top: 0.75rem;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  border-radius: .85rem;
 }
-
 .ladder__row {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  min-height: 40px;
-  padding: 0.25rem 0.5rem;
-  box-sizing: border-box;
   cursor: pointer;
+  gap: .7rem;
+  min-height: 2.9rem;
+  padding: .57rem .9rem;
 }
-
-.ladder__row:focus-within {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
+.ladder__row:first-child { border-top-left-radius: .8rem; border-top-right-radius: .8rem; }
+.ladder__row:last-child { border-bottom-left-radius: .8rem; border-bottom-right-radius: .8rem; }
+.ladder__row + .ladder__row { border-top: 1px solid var(--color-border); }
+.ladder__radio { width: 1.15rem; height: 1.15rem; margin: 0; flex-shrink: 0; }
+.ladder__row:hover, .ladder__row:has(input:checked) { background: var(--color-accent-soft); }
+.ladder__row:has(input:checked) { box-shadow: 0 0 0 1.5px var(--color-accent); position: relative; z-index: 1; }
+.ladder__label { min-width: 7.6rem; font-weight: 640; }
+.ladder__description, .ladder__size { color: var(--color-text-secondary); font-size: .92rem; }
+.ladder__size { margin-left: auto; text-align: end; font-variant-numeric: tabular-nums; }
+@media (max-height: 41rem) {
+  .ladder__row { min-height: 2.66rem; padding-block: .4rem; }
 }
-
-.ladder__radio {
-  width: 1.1rem;
-  height: 1.1rem;
-  flex-shrink: 0;
-}
-
-.ladder__label {
-  flex: 1;
-}
-
-.ladder__size {
-  color: var(--color-text-muted);
-}
-
-.tap-target {
-  min-width: 40px;
-  min-height: 40px;
+@media (max-width: 36rem) {
+  .ladder__row { display: grid; column-gap: .6rem; row-gap: .1rem; grid-template-columns: auto 1fr 41%; padding-inline: .65rem; }
+  .ladder__label { min-width: 0; }
+  .ladder__radio { grid-row: 1 / 3; }
+  .ladder__size { grid-row: 1; grid-column: 3; }
+  .ladder__description { grid-column: 2 / 4; }
 }
 </style>

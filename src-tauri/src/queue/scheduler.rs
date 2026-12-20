@@ -328,6 +328,8 @@ fn queue_task_of(task: &Arc<DownloadTask>) -> QueueTask {
         task_id: task.id.clone(),
         title: task.request().title.clone(),
         quality: task.request().quality,
+        thumbnail_url: super::video_id::canonical_video_id(&task.request().url)
+            .and_then(|id| crate::storage::thumbnail::thumbnail_url(id.as_str())),
         plan: task.plan,
         progress: task.snapshot(),
     }

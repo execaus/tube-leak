@@ -57,7 +57,7 @@ const REASONING: &str = "src-tauri/src/main.rs (doc-блок «Политика 
 
 /// Хосты превью, разрешённые в `img-src`, — ровно те, что сверены на
 /// живой выдаче yt-dlp (TL-28).
-const EXPECTED_IMG_SOURCES: &[&str] = &["'self'", "https://i.ytimg.com"];
+const EXPECTED_IMG_SOURCES: &[&str] = &["'self'", "data:", "https://i.ytimg.com"];
 
 /// Формы адреса IPC: `invoke` в Tauri 2 — это `fetch` на `ipc://localhost`
 /// (macOS, Linux) либо на `http://ipc.localhost` (Windows). Политика одна

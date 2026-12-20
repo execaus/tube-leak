@@ -1,6 +1,6 @@
 [package]
 name = "tube-leak"
-version = "0.1.6"
+version = "0.2.0"
 description = "Кросс-платформенное десктопное приложение для скачивания видео с YouTube"
 edition = "2021"
 # 1.83, а не 1.77: поле и до TL-18 говорило неправду — `Option::is_none_or`
@@ -204,6 +204,7 @@ fs4 = { version = "1.1.0", default-features = false, features = ["sync"] }
 # проекте была бы вторым местом, где она может разойтись с первым.
 sha2 = "0.10"
 ureq = { version = "3", default-features = false, features = ["rustls"] }
+base64 = "0.22"
 # История загрузок — SQLite с версионированными миграциями (TL-85, Ф-1 E5,
 # src/storage/history.rs). Свой формат файла не пишем: атомарность записи,
 # восстановление после обрыва питания и индекс под постраничное чтение —

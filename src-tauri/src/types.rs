@@ -1078,6 +1078,9 @@ pub enum DownloadProgress {
         /// Объединение, а не строка: см. [`FolderDisplay`]. Поле
         /// обязательное: папка у готового файла есть всегда.
         folder_display: FolderDisplay,
+        /// Запись истории для безопасной команды «Показать в папке».
+        #[serde(skip_serializing_if = "Option::is_none")]
+        history_id: Option<String>,
     },
     Failed {
         error: DownloadError,
@@ -1987,6 +1990,9 @@ pub struct QueueTask {
     pub title: String,
     /// Выбранный пункт лестницы — вторая половина заголовка.
     pub quality: SelectedQuality,
+    /// Обложка, которую UI может показать во время загрузки и после перезапуска.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub thumbnail_url: Option<String>,
     /// Один поток или два, то есть будет ли шаг «Склейка».
     pub plan: DownloadPlan,
     /// Разворачивается в те же поля объекта, что и сам вариант: `phase`
@@ -2193,8 +2199,8 @@ pub enum HistoryFileStatus {
 
 /// Одна запись истории — то, что видит одна строка списка.
 ///
-/// Состав — минимум из данных `Done` (Р-2): длительности, канала и превью
-/// здесь нет и не будет без отдельного решения. **Сырого пути папки нет**:
+/// Состав — данные `Done` (Р-2) и локально сохранённая обложка;
+/// длительность и канал не записываются. **Сырого пути папки нет**:
 /// «Показать в папке» принимает `id`, и путь ядро строит из собственной
 /// копии записи (Ф-8). Фронтенду путь нужен только как текст, и этот текст —
 /// [`Self::folder_display`].
@@ -2223,6 +2229,9 @@ pub struct HistoryEntry {
     pub url: String,
     /// Название ролика, как его показала карточка E2.
     pub title: String,
+    /// Локально сохранённая обложка; доступна и без сети.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub thumbnail_data_url: Option<String>,
     /// Выбранный пункт лестницы — вторая половина заголовка
     /// ««Название» — качество».
     pub quality: SelectedQuality,
@@ -3445,6 +3454,7 @@ mod tests {
             DownloadProgress::Done {
                 file_name: "Как приручить дракона.mp4".to_string(),
                 folder_display: FolderDisplay::SystemDownloads,
+                history_id: None,
             },
             DownloadProgress::Failed {
                 error: DownloadError {
@@ -4520,6 +4530,7 @@ mod tests {
             download_event(DownloadProgress::Done {
                 file_name: "Как приручить дракона.mp4".to_string(),
                 folder_display: FolderDisplay::SystemDownloads,
+                history_id: None,
             }),
             json!({
                 "taskId": "task-1",
@@ -4538,6 +4549,7 @@ mod tests {
                 folder_display: FolderDisplay::Custom {
                     path: "/Users/execaus/Movies/YouTube".to_string(),
                 },
+                history_id: None,
             }),
             json!({
                 "taskId": "task-1",
@@ -4573,6 +4585,7 @@ mod tests {
             video_id: "dQw4w9WgXcQ".to_string(),
             url: "https://youtu.be/dQw4w9WgXcQ?si=abc".to_string(),
             title: "Как приручить дракона".to_string(),
+            thumbnail_data_url: None,
             quality: SelectedQuality {
                 kind: QualityKind::Standard,
                 height_px: Some(1080),

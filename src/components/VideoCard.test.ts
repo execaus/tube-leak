@@ -45,7 +45,7 @@ describe('VideoCard', () => {
 
 describe('VideoCard — кнопка «Скачать» (эпик E3, дизайн «Кнопка Скачать»)', () => {
   function downloadButton(wrapper: ReturnType<typeof mount>) {
-    return wrapper.findAll('button').find((b) => b.text() === 'Скачать')
+    return wrapper.get('.video-card__download')
   }
 
   it('is disabled with no hint when nothing is selected yet', () => {
