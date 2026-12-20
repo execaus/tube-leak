@@ -40,6 +40,17 @@ use crate::types::LaunchFailedReason;
 /// делает попытка запуска (`crate::sidecar::process::run`), которая
 /// классифицирует ENOENT в [`SidecarError::NotFound`].
 pub fn resolve_sidecar_path(name: &str) -> Result<PathBuf, SidecarError> {
+    // В тестовом harness `tauri::utils::platform::current_exe()` на macOS
+    // иногда канонизирует исполняемый файл в каталог build/.../out (Cargo
+    // может запускать его через ссылку из target/debug/deps). Sidecar в
+    // тестах tauri-build кладёт относительно пути, по которому Cargo
+    // запустил harness. Для приложения по-прежнему используем путь Tauri.
+    #[cfg(test)]
+    let exe_path = std::env::current_exe().map_err(|_| SidecarError::LaunchFailed {
+        reason: LaunchFailedReason::Other,
+        stderr: String::new(),
+    })?;
+    #[cfg(not(test))]
     let exe_path =
         tauri::utils::platform::current_exe().map_err(|_| SidecarError::LaunchFailed {
             reason: LaunchFailedReason::Other,
