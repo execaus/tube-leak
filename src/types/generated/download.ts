@@ -95,13 +95,13 @@ export type DownloadCommandErrorKind = { "kind": "unknownTask" } | { "kind": "no
  * быть ровно [`DownloadErrorKind::is_retryable`] своего класса, а не
  * чьим-то мнением на месте вызова.
  */
-export type DownloadError = { kind: DownloadErrorKind, message: string, 
+export type DownloadError = { kind: DownloadErrorKind, message: string,
 /**
  * Проекция [`DownloadErrorKind::is_retryable`]: есть ли смысл в
  * команде повтора. Фронтенд рисует кнопку по этому полю, а не по
  * собственной копии таблицы классов.
  */
-retryable: boolean, 
+retryable: boolean,
 /**
  * Только при `kind = ytDlpFailure`; для него заполняется всегда —
  * дословно как `reason` у [`ProbeError`] в E2, и тем же типом
@@ -125,12 +125,12 @@ retryable: boolean,
  * приложение отвечало бы на одну и ту же причину двумя разными
  * способами, не сходя с места.
  */
-reason?: YtDlpFailureReason, 
+reason?: YtDlpFailureReason,
 /**
  * Что стало с частично скачанным. Факт, а не свойство класса:
  * см. [`PartialData`].
  */
-partialData: PartialData, 
+partialData: PartialData,
 /**
  * Отсутствует, когда деталей нет: отказ без процесса за спиной
  * (недоступная папка назначения) технически сказать ничего не может.
@@ -150,11 +150,11 @@ details?: DownloadErrorDetails, };
  * Пустая структура границу не пересекает — см. [`DownloadErrorDetails::is_empty`]
  * и проекцию `crate::download::DownloadFailure::to_contract`.
  */
-export type DownloadErrorDetails = { 
+export type DownloadErrorDetails = {
 /**
  * Хвост stderr процесса (yt-dlp либо ffmpeg), обрезанный по длине.
  */
-stderrTail?: string, 
+stderrTail?: string,
 /**
  * Код завершения процесса, если он успел завершиться сам.
  */
@@ -266,11 +266,11 @@ export type DownloadPlan = "videoAndAudio" | "singleStream";
  * [`DownloadPhase`]; у варианта `downloading` рядом появляется второй тег
  * `state` ([`DownloadingState`]).
  */
-export type DownloadProgress = { "phase": "queued" } | { "phase": "fetching" } | { "phase": "downloading" } & DownloadingState | { "phase": "merging" } | { "phase": "done", 
+export type DownloadProgress = { "phase": "queued" } | { "phase": "fetching" } | { "phase": "downloading" } & DownloadingState | { "phase": "merging" } | { "phase": "done",
 /**
  * Имя готового файла с фактическим расширением, без пути.
  */
-fileName: string, 
+fileName: string,
 /**
  * Папка, куда файл положен на самом деле (Ф-15, TL-83).
  *
@@ -280,7 +280,11 @@ fileName: string,
  * Объединение, а не строка: см. [`FolderDisplay`]. Поле
  * обязательное: папка у готового файла есть всегда.
  */
-folderDisplay: FolderDisplay, } | { "phase": "failed", error: DownloadError, } | { "phase": "cancelled", 
+folderDisplay: FolderDisplay,
+/**
+ * Запись истории для безопасной команды «Показать в папке».
+ */
+historyId?: string, } | { "phase": "failed", error: DownloadError, } | { "phase": "cancelled",
 /**
  * При отмене подчистка всегда полная, поэтому здесь бывает либо
  * `removed`, либо `nothingCreated` (отмена в `queued`) — разница
@@ -302,11 +306,11 @@ partialData: PartialData, };
  * троттлингом. Это поведение ядра (TL-44), а не свойство типа, но
  * подписчик должен знать, что событий не бывает «на каждый байт».
  */
-export type DownloadProgressEvent = { taskId: string, } & ({ "phase": "queued" } | { "phase": "fetching" } | { "phase": "downloading" } & DownloadingState | { "phase": "merging" } | { "phase": "done", 
+export type DownloadProgressEvent = { taskId: string, } & ({ "phase": "queued" } | { "phase": "fetching" } | { "phase": "downloading" } & DownloadingState | { "phase": "merging" } | { "phase": "done",
 /**
  * Имя готового файла с фактическим расширением, без пути.
  */
-fileName: string, 
+fileName: string,
 /**
  * Папка, куда файл положен на самом деле (Ф-15, TL-83).
  *
@@ -316,7 +320,11 @@ fileName: string,
  * Объединение, а не строка: см. [`FolderDisplay`]. Поле
  * обязательное: папка у готового файла есть всегда.
  */
-folderDisplay: FolderDisplay, } | { "phase": "failed", error: DownloadError, } | { "phase": "cancelled", 
+folderDisplay: FolderDisplay,
+/**
+ * Запись истории для безопасной команды «Показать в папке».
+ */
+historyId?: string, } | { "phase": "failed", error: DownloadError, } | { "phase": "cancelled",
 /**
  * При отмене подчистка всегда полная, поэтому здесь бывает либо
  * `removed`, либо `nothingCreated` (отмена в `queued`) — разница
@@ -330,20 +338,20 @@ partialData: PartialData, });
  * Возвращается быстро и не дожидается ни одного байта — вся работа идёт
  * событиями. Ждать в промисе тут нечего: загрузка длится минуты и часы.
  */
-export type DownloadStarted = { 
+export type DownloadStarted = {
 /**
  * Идентификатор задачи, непрозрачный для фронтенда: он приходит
  * обратно в событиях и в командах отмены и повтора, но не
  * разбирается на части и ничего не означает.
  */
-taskId: string, 
+taskId: string,
 /**
  * Фаза, в которой задача создана. Всегда `queued` в E3 (активная
  * задача одна, и стартовать ей нечего ждать), но фронтенд рисует
  * панель по этому полю, а не по константе: в E4 задача может встать
  * за уже идущей и остаться в `queued` надолго.
  */
-phase: DownloadPhase, 
+phase: DownloadPhase,
 /**
  * Один поток или два — то есть будет ли шаг «Склейка».
  */
@@ -384,46 +392,46 @@ export type DownloadStream = "video" | "audio";
  * на провод змеиным регистром посреди camelCase-объекта; поймано
  * сравнением значения целиком в тестах ниже, а не глазами.
  */
-export type DownloadingState = { "state": "running", 
+export type DownloadingState = { "state": "running",
 /**
  * Какой поток принимается. Присутствует только у задачи с двумя
  * потоками ([`DownloadPlan::VideoAndAudio`]); при одном потоке
  * различать нечего, и подпись на экране — просто «Скачиваем…».
  */
-stream?: DownloadStream, 
+stream?: DownloadStream,
 /**
  * Агрегированная доля обоих потоков. Отсутствует, пока считать
  * не из чего: размер потока ещё не известен ни из оценки E2, ни
  * от yt-dlp. Не «0» — ноль означал бы «ничего не скачано».
  */
-percent?: DownloadPercent, 
+percent?: DownloadPercent,
 /**
  * Мгновенная скорость в байтах в секунду; форматирование
  * («4,2 МБ/с») — на UI.
  */
-speedBytesPerSec?: number, 
+speedBytesPerSec?: number,
 /**
  * Оценка оставшегося времени в секундах, как её даёт yt-dlp.
  */
-etaSecs?: number, 
+etaSecs?: number,
 /**
  * Номер идущей попытки — только начиная со второй: на обычном
  * пути номер всегда «1», и рисовать его значит загромождать
  * экран числом, которое ничего не сообщает.
  */
-attempt?: DownloadAttempt, } | { "state": "waitingRetry", 
+attempt?: DownloadAttempt, } | { "state": "waitingRetry",
 /**
  * Последний известный процент, замороженный на время паузы:
  * К-6 требует, чтобы он не откатывался к нулю. Отсутствует,
  * только если процента не было и до обрыва.
  */
-percent?: DownloadPercent, 
+percent?: DownloadPercent,
 /**
  * Попытка, которая начнётся по истечении паузы, и предел
  * («2 из 8»). В этом состоянии всегда известна — паузы без
  * следующей попытки не бывает.
  */
-attempt: DownloadAttempt, 
+attempt: DownloadAttempt,
 /**
  * Полная длительность текущей паузы: растёт от 5 с удвоением,
  * потолок 60 с (стартовые значения дизайна).
@@ -436,7 +444,7 @@ attempt: DownloadAttempt,
  * умеющего падать, там, где событие обязано уехать всегда. Если
  * пара разошлась — верен обратный отсчёт.
  */
-delaySecs: number, 
+delaySecs: number,
 /**
  * Сколько секунд паузы осталось — обратный отсчёт на экране.
  * Это то, что показывается пользователю.
@@ -510,16 +518,16 @@ export type PartialData = "nothingCreated" | "removed" | "kept";
  * имя файла из него строит санитизация ядра (Ф-6, TL-40), и пустой
  * результат санитизации получает запасное имя, выведенное из адреса.
  */
-export type StartDownloadRequest = { 
+export type StartDownloadRequest = {
 /**
  * Ссылка на ролик — та же, которую разобрал E2.
  */
-url: string, 
+url: string,
 /**
  * Название ролика как его показала карточка, без обрезания: чем оно
  * станет в имени файла, решает санитизация ядра.
  */
-title: string, 
+title: string,
 /**
  * Выбранный пункт лестницы в том виде, в каком подписана его строка
  * (E4, TL-70): вид пункта и ступень качества.
@@ -539,7 +547,7 @@ title: string,
  * ([`QueueTaskRef::quality`]). На сравнение дублей (Ф-8) поле не
  * влияет: пункт качества там сравнивается по `streams`.
  */
-quality: SelectedQuality, 
+quality: SelectedQuality,
 /**
  * Потоки выбранного пункта лестницы. Тип E2 переиспользуется как
  * есть — одно из двух полей контракта разбора, которые ходят в обе
@@ -547,7 +555,7 @@ quality: SelectedQuality,
  * команда обязана отклонить ([`QualityStreams::has_any`],
  * [`DownloadCommandErrorKind::NoStreamsSelected`]).
  */
-streams: QualityStreams, 
+streams: QualityStreams,
 /**
  * Оценка размера того же пункта — стартовый знаменатель агрегации
  * прогресса (дизайн E3: «Ожидаемые размеры на старте берутся из

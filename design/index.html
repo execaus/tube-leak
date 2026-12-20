@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; script-src 'self' file:; style-src 'self' file:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <title>tube-leak · Интерактивный макет</title>
+  <link rel="icon" href="icons/32x32.png">
+  <link rel="stylesheet" href="design.css">
+  <script src="prototype.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <div class="brand"><img src="icons/tube-leak.svg" width="44" height="44" alt="">tube-leak</div>
+      <nav role="tablist" aria-label="Разделы приложения">
+        <button type="button" role="tab" id="tab-home" aria-selected="true" aria-controls="home"><i data-icon="download"></i>Загрузки</button>
+        <button type="button" role="tab" id="tab-history" aria-selected="false" tabindex="-1" aria-controls="history"><i data-icon="history"></i>История</button>
+        <button type="button" role="tab" id="tab-settings" aria-selected="false" tabindex="-1" aria-controls="settings"><i data-icon="gear"></i>Настройки</button>
+        <button type="button" role="tab" id="tab-about" aria-selected="false" tabindex="-1" aria-controls="about"><i data-icon="info"></i>О программе</button>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <button id="back" type="button" hidden></button>
+    <div class="sr-only" id="announcement" role="status"></div>
+    <section id="home" role="tabpanel" aria-labelledby="tab-home" class="welcome">
+      <div id="starter">
+        <img width="226" height="151" class="art" src="assets/guide.webp" alt="">
+        <h1 tabindex="-1">Скачать видео с YouTube</h1>
+        <p>Под видео нажмите «Поделиться» и скопируйте ссылку.</p>
+      </div>
+      <div id="editor">
+        <div class="entry">
+          <label for="url"><i data-icon="link"></i><span class="sr-only">Ссылка на видео YouTube</span></label>
+          <input id="url" type="text" inputmode="url" placeholder="Ссылка на видео YouTube" autocomplete="off" spellcheck="false" aria-describedby="feedback">
+          <button id="clear" type="button" hidden aria-label="Очистить ссылку" title="Очистить ссылку"><i data-icon="x"></i></button>
+          <button id="paste" type="button" class="primary"><i data-icon="clipboard"></i>Вставить ссылку</button>
+        </div>
+        <p id="feedback" role="status"></p>
+        <div id="under" class="pair">
+          <button type="button" class="text" data-action="help"><i data-icon="help"></i>Где взять ссылку?</button>
+          <button type="button" class="text destination" data-action="folder"><i data-icon="folder"></i><span>Папка «Загрузки»</span><i data-icon="chevron"></i></button>
+        </div>
+      </div>
+      <div id="result"></div>
+      <div id="tasks"></div>
+      <p id="rights">Скачивайте только те видео, на которые у вас есть права.</p>
+    </section>
+    <section id="history" role="tabpanel" aria-labelledby="tab-history" hidden>
+      <div class="pair">
+        <h1 tabindex="-1">История</h1>
+        <button type="button" class="text" id="clean" data-action="clean">Очистить историю</button>
+      </div>
+      <p>Здесь можно найти скачанные файлы. Удаление записи оставит файл на диске.</p>
+      <div id="records"></div>
+    </section>
+    <section id="settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
+      <h1 tabindex="-1">Настройки</h1>
+      <div class="line pair">
+        <div>
+          <h2>Куда сохранять файлы</h2>
+          <p class="folder-name">«Загрузки»</p>
+        </div>
+        <button type="button" class="secondary" data-action="folder"><i data-icon="folder"></i>Выбрать папку</button>
+      </div>
+      <div class="line pair">
+        <div>
+          <h2>Обновление приложения</h2>
+          <p id="update-text" role="status">tube-leak 0.1.6</p>
+        </div>
+        <button type="button" class="secondary" data-action="update">Проверить обновления</button>
+      </div>
+      <details class="line">
+        <summary>Имена файлов и повторные попытки</summary>
+        <div class="setting">
+          <label for="template">Шаблон имени</label>
+          <input id="template" value="{title}" spellcheck="false" maxlength="200" aria-describedby="template-example">
+          <p id="template-example"></p>
+          <p>Можно использовать {title}, {id}, {quality} и {date}.</p>
+        </div>
+        <div class="setting">
+          <label for="attempts">Сколько раз пробовать при обрыве связи</label>
+          <input id="attempts" type="number" min="1" max="20" value="8">
+          <p>От 1 до 20. Чем больше попыток, тем дольше приложение ждёт восстановления связи.</p>
+        </div>
+        <div class="actions">
+          <button type="button" class="primary" data-action="save">Сохранить</button>
+          <button type="button" class="text" data-action="reset">Вернуть исходные значения</button>
+        </div>
+        <p id="saved" role="status"></p>
+      </details>
+      <details class="line" id="diagnostics">
+        <summary>Состояние компонентов</summary>
+        <p>Приложение автоматически обновляет загрузчик отдельно от программы.</p>
+        <div class="pair">
+          <strong>Загрузчик yt-dlp</strong><span id="loader" role="status">Работает</span>
+          <button type="button" class="secondary" data-action="loader">Проверить сейчас</button>
+        </div>
+        <p>Обработка видео (ffmpeg) работает.</p>
+        <p>Поиск форматов (deno) работает.</p>
+      </details>
+    </section>
+    <section id="about" role="tabpanel" aria-labelledby="tab-about" hidden>
+      <div class="intro">
+        <img src="icons/tube-leak.svg" alt="" width="88" height="88">
+        <div><h1 tabindex="-1">tube-leak</h1><p>Версия 0.1.6</p></div>
+      </div>
+      <p>Сохраняет видео и аудио с YouTube на компьютер. Программа работает с отдельными открытыми видео. Для плейлистов, прямых эфиров и роликов со входом в аккаунт загрузка недоступна.</p>
+      <button type="button" class="text" data-action="help"><i data-icon="help"></i>Где взять ссылку?</button>
+      <div class="line">
+        <h2>Компоненты и лицензии</h2>
+        <p>В комплект входят yt-dlp, ffmpeg, deno и SQLite. Основные лицензии и сведения о сторонних компонентах есть в документах THIRD-PARTY-LICENSES.md и NOTICES.md.</p>
+        <h2>Исходный код ffmpeg</h2>
+        <p>Сборка ffmpeg 9.0.1 распространяется по GNU GPL версии 3. Источники для каждой системы и версии библиотек перечислены в SOURCES-FFMPEG.md.</p>
+      </div>
+    </section>
+  </main>
+  <dialog id="modal" aria-labelledby="modal-title"></dialog>
+  <footer aria-label="Управление макетом">
+    <div class="bar">
+      <span class="demo">Демо<span> с примером ссылки, без скачивания</span></span>
+      <label class="scenario">
+        <span class="sr-only">Показать экран макета</span>
+        <select id="scenario">
+          <option value="" disabled selected>Сценарии макета</option>
+          <option value="home">Новая ссылка</option>
+          <option value="prepare">Первый запуск</option>
+          <option value="quality">Выбор качества</option>
+          <option value="queue">Загрузка и очередь</option>
+          <option value="resume">После перезапуска</option>
+          <option value="done">Готовый файл</option>
+          <option value="archive">Пример истории</option>
+          <optgroup label="Если что-то пошло не так">
+            <option value="bad">Неверная ссылка</option>
+            <option value="offline">Нет интернета</option>
+            <option value="restricted">YouTube просит войти</option>
+            <option value="outdated">Загрузчик устарел</option>
+            <option value="disk">Нет места на диске</option>
+            <option value="missing">Файл переместили</option>
+          </optgroup>
+        </select>
+      </label>
+      <button type="button" class="text" id="theme"></button>
+    </div>
+  </footer>
+</body>
+</html>

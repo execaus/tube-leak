@@ -21,6 +21,7 @@ const props = defineProps<{
 
 defineEmits<{
   retry: []
+  diagnostics: []
 }>()
 
 const detailsOpen = ref(false)
@@ -83,9 +84,17 @@ const details = computed<DetailEntry[]>(() => {
 
     <div class="probe-error__actions">
       <button
+        v-if="error.kind === 'ytDlpFailure' && error.reason === 'outdated'"
+        type="button"
+        class="primary-button"
+        @click="$emit('diagnostics')"
+      >
+        К обновлению загрузчика
+      </button>
+      <button
         v-if="text.canRetry"
         type="button"
-        class="tap-target"
+        class="primary-button"
         @click="$emit('retry')"
       >
         Повторить
@@ -117,10 +126,14 @@ const details = computed<DetailEntry[]>(() => {
 
 <style scoped>
 .probe-error {
-  padding: 0.75rem 0;
+  margin-top: 1.2rem;
+  background: var(--color-warning);
+  padding: 1.15rem 1.25rem;
+  border-radius: 1rem;
 }
 
 .probe-error__title {
+  color: var(--color-error);
   margin: 0 0 0.5rem;
   font-weight: 600;
 }
@@ -133,6 +146,7 @@ const details = computed<DetailEntry[]>(() => {
 
 .probe-error__actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
 }
 

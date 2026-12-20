@@ -1236,6 +1236,7 @@ async fn a_title_with_a_percent_and_a_dollar_reaches_a_file_inside_the_destinati
         DownloadProgress::Done {
             file_name: expected.clone(),
             folder_display: crate::types::FolderDisplay::SystemDownloads,
+            history_id: None,
         }
     );
     assert_eq!(dir_listing(&dir), [expected]);
@@ -1520,6 +1521,7 @@ async fn two_streams_go_through_merging_to_one_ready_file() {
         DownloadProgress::Done {
             file_name: "Big Buck Bunny.mp4".to_string(),
             folder_display: crate::types::FolderDisplay::SystemDownloads,
+            history_id: None,
         }
     );
     assert_eq!(
@@ -2034,6 +2036,7 @@ async fn a_progressive_format_never_enters_merging() {
         DownloadProgress::Done {
             file_name: "Big Buck Bunny.mp4".to_string(),
             folder_display: crate::types::FolderDisplay::SystemDownloads,
+            history_id: None,
         }
     );
     assert_eq!(dir_listing(dir.path()), ["Big Buck Bunny.mp4"]);
@@ -2065,6 +2068,7 @@ async fn audio_only_keeps_the_extension_the_stream_actually_has() {
         DownloadProgress::Done {
             file_name: "Big Buck Bunny.m4a".to_string(),
             folder_display: crate::types::FolderDisplay::SystemDownloads,
+            history_id: None,
         }
     );
 
@@ -2105,6 +2109,7 @@ async fn a_second_copy_of_the_same_video_gets_a_suffix_and_leaves_the_first_alon
         DownloadProgress::Done {
             file_name: "Big Buck Bunny (2).mp4".to_string(),
             folder_display: crate::types::FolderDisplay::SystemDownloads,
+            history_id: None,
         }
     );
     assert_eq!(
@@ -2390,6 +2395,7 @@ async fn an_interrupted_attempt_is_retried_and_the_percent_does_not_fall_to_zero
         DownloadProgress::Done {
             file_name: "Big Buck Bunny.mp4".to_string(),
             folder_display: crate::types::FolderDisplay::SystemDownloads,
+            history_id: None,
         }
     );
     assert_eq!(launcher.calls().len(), 2, "ровно две попытки");
@@ -3417,6 +3423,7 @@ async fn a_title_carrying_the_already_downloaded_phrase_still_closes_its_stream(
         DownloadProgress::Done {
             file_name: format!("{TITLE}.mp4"),
             folder_display: crate::types::FolderDisplay::SystemDownloads,
+            history_id: None,
         }
     );
     assert_eq!(
@@ -3830,6 +3837,7 @@ async fn a_retry_after_a_failed_merge_only_merges_again() {
         DownloadProgress::Done {
             file_name: "Big Buck Bunny.mp4".to_string(),
             folder_display: crate::types::FolderDisplay::SystemDownloads,
+            history_id: None,
         }
     );
     assert_eq!(dir_listing(dir.path()), ["Big Buck Bunny.mp4"]);
@@ -4255,11 +4263,13 @@ async fn a_custom_folder_from_the_settings_reaches_the_process_the_file_the_pane
         Some(format!("home:{}", own.display()).as_str()),
         "yt-dlp получил папку из настроек"
     );
+    let recorded_id = records(&history)[0].id.to_string();
     assert_eq!(
         sink.last(),
         DownloadProgress::Done {
             file_name: "Big Buck Bunny.m4a".to_string(),
             folder_display: custom(&own),
+            history_id: Some(recorded_id),
         }
     );
     assert_eq!(dir_listing(&own), ["Big Buck Bunny.m4a"]);
@@ -4335,6 +4345,7 @@ async fn a_settings_change_during_a_task_waits_for_the_next_task() {
         DownloadProgress::Done {
             file_name: "Big Buck Bunny.m4a".to_string(),
             folder_display: custom(&folder_a),
+            history_id: None,
         },
         "идущая задача держит папку и имя своего старта"
     );
@@ -4357,6 +4368,7 @@ async fn a_settings_change_during_a_task_waits_for_the_next_task() {
         DownloadProgress::Done {
             file_name: "dQw4w9WgXcQ — Never Gonna Give You Up.m4a".to_string(),
             folder_display: custom(&saved_b),
+            history_id: None,
         },
         "ожидавшая задача получила настройки своего старта"
     );
@@ -4393,6 +4405,7 @@ async fn an_id_and_title_template_gives_the_expected_name() {
         DownloadProgress::Done {
             file_name: "aqz-KE-bpKQ — Big Buck Bunny.m4a".to_string(),
             folder_display: crate::types::FolderDisplay::SystemDownloads,
+            history_id: None,
         }
     );
     assert_eq!(
@@ -4447,6 +4460,7 @@ async fn the_default_template_names_every_file_exactly_like_e3_did() {
             DownloadProgress::Done {
                 file_name: e3.clone(),
                 folder_display: crate::types::FolderDisplay::SystemDownloads,
+                history_id: None,
             },
             "название {title:?}"
         );
@@ -4500,6 +4514,7 @@ async fn the_fallback_name_takes_the_id_e3_took_even_where_the_canonical_id_diff
             DownloadProgress::Done {
                 file_name: format!("{stem}.m4a"),
                 folder_display: crate::types::FolderDisplay::SystemDownloads,
+                history_id: None,
             },
             "шаблон {template}"
         );
@@ -4542,6 +4557,7 @@ async fn the_date_in_the_name_is_the_completion_date_from_the_clock_seam() {
         DownloadProgress::Done {
             file_name: "2031-02-04 Big Buck Bunny.m4a".to_string(),
             folder_display: crate::types::FolderDisplay::SystemDownloads,
+            history_id: None,
         }
     );
     assert_eq!(dir_listing(dir.path()), ["2031-02-04 Big Buck Bunny.m4a"]);
@@ -4791,6 +4807,7 @@ async fn a_done_task_writes_exactly_one_record_and_failed_or_cancelled_write_non
     let DownloadProgress::Done {
         file_name,
         folder_display: shown,
+        ..
     } = sink.inner.last()
     else {
         panic!("ожидался Done, а не {:?}", sink.inner.last());
@@ -4904,6 +4921,7 @@ async fn a_refused_insert_leaves_the_task_done_and_leaves_a_notice() {
         DownloadProgress::Done {
             file_name: "Big Buck Bunny.m4a".to_string(),
             folder_display: crate::types::FolderDisplay::SystemDownloads,
+            history_id: None,
         },
         "отказ записи в историю не меняет исход (Н-4)"
     );
@@ -5133,6 +5151,7 @@ async fn a_retry_after_the_folder_changed_downloads_again_into_the_new_folder() 
         DownloadProgress::Done {
             file_name: "Big Buck Bunny.mp4".to_string(),
             folder_display: custom(&saved_b),
+            history_id: None,
         }
     );
     assert_eq!(dir_listing(&folder_b), ["Big Buck Bunny.mp4"]);
@@ -5257,6 +5276,7 @@ async fn a_retry_after_a_failed_merge_on_the_next_day_merges_yesterdays_streams_
         DownloadProgress::Done {
             file_name: "2031-02-04 Big Buck Bunny.mp4".to_string(),
             folder_display: crate::types::FolderDisplay::SystemDownloads,
+            history_id: None,
         }
     );
     assert_eq!(
@@ -5325,6 +5345,7 @@ async fn a_task_restored_on_the_next_day_resumes_yesterdays_part_file_and_leaves
         DownloadProgress::Done {
             file_name: done.to_string(),
             folder_display: crate::types::FolderDisplay::SystemDownloads,
+            history_id: None,
         }
     );
     assert_eq!(
@@ -5373,6 +5394,7 @@ async fn a_template_change_between_starts_does_not_stop_the_resume() {
         DownloadProgress::Done {
             file_name: "aqz-KE-bpKQ Big Buck Bunny.mp4".to_string(),
             folder_display: crate::types::FolderDisplay::SystemDownloads,
+            history_id: None,
         }
     );
     assert_eq!(dir_listing(dir.path()), ["aqz-KE-bpKQ Big Buck Bunny.mp4"]);
@@ -5429,6 +5451,7 @@ async fn a_final_name_under_a_partial_prefix_survives_the_cleanup_on_done() {
             DownloadProgress::Done {
                 file_name: expected.to_string(),
                 folder_display: crate::types::FolderDisplay::SystemDownloads,
+                history_id: None,
             },
             "шаблон {template}"
         );
@@ -5504,7 +5527,7 @@ fn cancelling_write(
     request: &StartDownloadRequest,
     folder: PathBuf,
     file_name: String,
-) {
+) -> Option<String> {
     let task = CANCEL_DURING_WRITE
         .lock()
         .unwrap()
@@ -5513,7 +5536,7 @@ fn cancelling_write(
     // Флаг, а не `DownloadTask::cancel`: процесса к этому моменту нет
     // (`set_child(None)` раньше записи), и убивать нечего.
     task.cancel.cancel();
-    write_done(history, task_id, request, folder, file_name);
+    write_done(history, task_id, request, folder, file_name)
 }
 
 #[tokio::test]
@@ -5538,9 +5561,11 @@ async fn a_cancel_during_the_history_write_leaves_one_record_and_one_done() {
     .await;
 
     assert!(task.cancel.is_cancelled(), "отмена пришла во время записи");
+    let recorded_id = records(&history)[0].id.to_string();
     let done = DownloadProgress::Done {
         file_name: "Big Buck Bunny.m4a".to_string(),
         folder_display: crate::types::FolderDisplay::SystemDownloads,
+        history_id: Some(recorded_id),
     };
     let terminal: Vec<DownloadProgress> = sink
         .events()
@@ -5678,6 +5703,7 @@ async fn partial_files_of_another_video_with_the_same_title_are_neither_resumed_
         DownloadProgress::Done {
             file_name: "Трейлер.mp4".to_string(),
             folder_display: crate::types::FolderDisplay::SystemDownloads,
+            history_id: None,
         }
     );
     let mut expected = left_by_first.clone();
@@ -5724,6 +5750,7 @@ async fn partial_files_of_another_video_with_the_same_title_are_neither_resumed_
         DownloadProgress::Done {
             file_name: "Трейлер (2).mp4".to_string(),
             folder_display: crate::types::FolderDisplay::SystemDownloads,
+            history_id: None,
         }
     );
     assert_eq!(
@@ -6261,6 +6288,7 @@ async fn the_same_video_in_another_quality_removes_the_shared_audio_and_the_retr
         DownloadProgress::Done {
             file_name: "Big Buck Bunny (2).mp4".to_string(),
             folder_display: crate::types::FolderDisplay::SystemDownloads,
+            history_id: None,
         }
     );
     assert_eq!(
@@ -6448,11 +6476,13 @@ async fn a_finished_file_of_another_task_under_a_stream_prefix_survives_the_clea
         &env,
     )
     .await;
+    let recorded_id = records(&history)[0].id.to_string();
     assert_eq!(
         sink.last(),
         DownloadProgress::Done {
             file_name: first_name.clone(),
             folder_display: crate::types::FolderDisplay::SystemDownloads,
+            history_id: Some(recorded_id),
         }
     );
     assert_eq!(dir_listing(dir.path()), std::slice::from_ref(&first_name));
@@ -6475,11 +6505,18 @@ async fn a_finished_file_of_another_task_under_a_stream_prefix_survives_the_clea
         .await;
         assert_eq!(launcher.formats_asked(), [format!("{video},139")]);
         let name = format!("{BASE}.f139 {suffix}.mp4");
+        let recorded_id = records(&history)
+            .iter()
+            .find(|record| record.file_name == name)
+            .unwrap()
+            .id
+            .to_string();
         assert_eq!(
             sink.last(),
             DownloadProgress::Done {
                 file_name: name.clone(),
                 folder_display: crate::types::FolderDisplay::SystemDownloads,
+                history_id: Some(recorded_id),
             },
             "видео {video}"
         );
@@ -6758,6 +6795,7 @@ async fn a_finished_file_that_took_the_name_of_a_vanished_stream_survives_the_cl
         DownloadProgress::Done {
             file_name: video.clone(),
             folder_display: crate::types::FolderDisplay::SystemDownloads,
+            history_id: None,
         },
         "финализация заняла рабочее имя пропавшего потока"
     );

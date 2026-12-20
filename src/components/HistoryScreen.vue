@@ -28,7 +28,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useHistoryStore } from '@/stores/history'
 import type { HistoryEntry } from '@/types/generated/history'
 import { getFolderDisplayText } from '@/utils/downloadOutcomeTexts'
-import { fileContainer } from '@/utils/fileContainer'
+import { qualityLabel } from '@/utils/qualityLabel'
 import { formatExactSize } from '@/utils/formatExactSize'
 import { formatHistoryMessage } from '@/utils/formatHistoryMessage'
 import { formatRelativeTime } from '@/utils/formatRelativeTime'
@@ -48,6 +48,8 @@ import {
 import { formatTaskDisplayTitle } from '@/utils/queueTaskTitle'
 import { unixSecsToIso } from '@/utils/unixSecsToIso'
 
+import AppIcon from './AppIcon.vue'
+import VideoThumbnail from './VideoThumbnail.vue'
 import ClearHistoryConfirmDialog from './ClearHistoryConfirmDialog.vue'
 
 const props = withDefaults(
@@ -98,7 +100,7 @@ watch(
 
 function entryMetaLine(entry: HistoryEntry): string {
   const parts = [
-    fileContainer(entry.fileName),
+    qualityLabel(entry.quality),
     formatExactSize(entry.sizeBytes),
     formatRelativeTime(unixSecsToIso(entry.finishedAtUnixSecs)),
   ].filter((part) => part.length > 0)
@@ -107,7 +109,7 @@ function entryMetaLine(entry: HistoryEntry): string {
 
 /** Третья строка записи: путь папки для `present`, статус файла для `missing` (Ф-5, таблица трёх случаев). */
 function entryThirdLine(entry: HistoryEntry): string {
-  return getHistoryFileStatusText(entry.fileStatus, entry.folderDisplay) ?? getFolderDisplayText(entry.folderDisplay)
+  return getHistoryFileStatusText(entry.fileStatus, entry.folderDisplay) ?? `Папка ${getFolderDisplayText(entry.folderDisplay)}`
 }
 
 /** «Показать в папке» — отсутствует ровно для «нет файла, нет папки» (Ф-8, таблица трёх случаев, строка 3). */
@@ -315,12 +317,13 @@ async function onClearConfirmed(): Promise<void> {
 
         <template v-else>
           <div class="history-screen__toolbar">
+            <p>Если убрать запись из истории, файл останется на диске.</p>
             <button
               type="button"
-              class="tap-target"
+              class="text-button"
               @click="showClearConfirm = true"
             >
-              Очистить
+              Очистить историю
             </button>
           </div>
 
@@ -330,37 +333,43 @@ async function onClearConfirmed(): Promise<void> {
               :key="entry.id"
               class="history-screen__entry"
             >
-              <p class="history-screen__entry-title">
-                {{ formatTaskDisplayTitle(entry.title, entry.quality) }}
-              </p>
-              <p class="history-screen__entry-meta">
-                {{ entryMetaLine(entry) }}
-              </p>
-              <p class="history-screen__entry-line">
-                {{ entryThirdLine(entry) }}
-              </p>
+              <!-- Только локальная копия. Открытие истории не запрашивает картинки с YouTube. -->
+              <VideoThumbnail
+                :src="entry.thumbnailDataUrl?.startsWith('data:image/') ? entry.thumbnailDataUrl : undefined"
+                alt=""
+              />
+              <div class="history-screen__entry-info">
+                <p class="history-screen__entry-title">
+                  {{ entry.fileName }}
+                </p>
+                <p class="history-screen__entry-meta">
+                  {{ entryMetaLine(entry) }}
+                </p>
+                <p class="history-screen__entry-line">
+                  {{ entryThirdLine(entry) }}
+                </p>
 
-              <p
-                v-if="showInFolderErrorMessage(entry)"
-                class="history-screen__entry-error"
-                role="alert"
-              >
-                {{ showInFolderErrorMessage(entry) }}
-              </p>
-              <details v-if="showInFolderErrorDetails(entry)">
-                <summary>Подробнее</summary>
-                <dl class="history-screen__entry-error-details">
-                  <template v-if="showInFolderErrorDetails(entry)?.exitCode !== undefined">
-                    <dt>Код выхода</dt>
-                    <dd>{{ showInFolderErrorDetails(entry)?.exitCode }}</dd>
-                  </template>
-                  <template v-if="showInFolderErrorDetails(entry)?.stderrTail">
-                    <dt>stderr</dt>
-                    <dd>{{ showInFolderErrorDetails(entry)?.stderrTail }}</dd>
-                  </template>
-                </dl>
-              </details>
-
+                <p
+                  v-if="showInFolderErrorMessage(entry)"
+                  class="history-screen__entry-error"
+                  role="alert"
+                >
+                  {{ showInFolderErrorMessage(entry) }}
+                </p>
+                <details v-if="showInFolderErrorDetails(entry)">
+                  <summary>Подробнее</summary>
+                  <dl class="history-screen__entry-error-details">
+                    <template v-if="showInFolderErrorDetails(entry)?.exitCode !== undefined">
+                      <dt>Код выхода</dt>
+                      <dd>{{ showInFolderErrorDetails(entry)?.exitCode }}</dd>
+                    </template>
+                    <template v-if="showInFolderErrorDetails(entry)?.stderrTail">
+                      <dt>stderr</dt>
+                      <dd>{{ showInFolderErrorDetails(entry)?.stderrTail }}</dd>
+                    </template>
+                  </dl>
+                </details>
+              </div>
               <div class="history-screen__entry-actions">
                 <button
                   v-if="showButtonVisible(entry)"
@@ -368,15 +377,16 @@ async function onClearConfirmed(): Promise<void> {
                   class="tap-target"
                   @click="store.showInFolder(entry)"
                 >
+                  <AppIcon name="folder" />
                   Показать в папке
                 </button>
                 <button
                   type="button"
-                  class="tap-target history-screen__delete-button"
+                  class="text-button history-screen__delete-button"
                   :aria-label="deleteAriaLabel(entry)"
                   @click="onDeleteClick(entry)"
                 >
-                  Удалить
+                  Убрать из истории
                 </button>
               </div>
             </li>
@@ -416,25 +426,7 @@ async function onClearConfirmed(): Promise<void> {
 </template>
 
 <style scoped>
-/*
- * Скрыт визуально, виден скринридеру (`position: absolute` + `clip`, не
- * `display: none`/`visibility: hidden` — те убрали бы узел из дерева
- * доступности вместе с текстом). Тот же приём, что `.visually-hidden` в
- * `App.vue`/`SidecarStatusRow.vue` — не общий класс между файлами
- * (`<style scoped>` в каждом компоненте), а не дублирование намеренно.
- */
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
+.history-screen { margin-top: .7rem; }
 .history-screen__unavailable {
   max-width: 40rem;
   line-height: 1.4;
@@ -478,63 +470,51 @@ async function onClearConfirmed(): Promise<void> {
 
 .history-screen__toolbar {
   display: flex;
-  justify-content: flex-end;
-  margin-bottom: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .25rem .75rem;
+  margin-bottom: .75rem;
 }
-
-.history-screen__list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
+.history-screen__toolbar p { font-size: .93rem; }
+.history-screen__list { list-style: none; margin: 0; padding: 0; }
 .history-screen__entry {
-  padding: 0.75rem 0;
-  border-bottom: 1px solid var(--color-border-subtle);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: .7rem;
+  align-items: center;
+  padding: .65rem .8rem;
+  margin: .4rem 0;
+  border-radius: 1rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
 }
-
-.history-screen__entry-title {
-  margin: 0 0 0.25rem;
-  font-weight: 600;
+.history-screen__entry .thumb { width: 6.2rem; }
+.history-screen__entry-title { font-weight: 640; line-height: 1.25; color: var(--color-text); }
+.history-screen__entry-meta, .history-screen__entry-line {
+  font-size: .86rem;
+  margin-top: .18rem;
 }
-
-.history-screen__entry-meta {
-  margin: 0 0 0.25rem;
-  color: var(--color-text-muted);
-}
-
-.history-screen__entry-line {
-  margin: 0 0 0.5rem;
-  color: var(--color-text-secondary);
-  word-break: break-word;
-}
-
-.history-screen__entry-error {
-  margin: 0 0 0.5rem;
-  color: var(--color-error);
-}
-
+.history-screen__entry-error { margin-top: .3rem; color: var(--color-error); }
+.history-screen__entry-error-details { font-size: .85rem; white-space: pre-wrap; }
+.history-screen__entry-error-details dd { margin-left: .75rem; }
 .history-screen__entry-actions {
   display: flex;
-  gap: 0.5rem;
+  align-items: flex-end;
+  flex-direction: column;
+  gap: .15rem;
 }
-
-.history-screen__load-more {
-  margin-top: 0.75rem;
+.history-screen__entry-actions button { font-size: .85rem; padding-inline: .5rem; }
+.history-screen__delete-button { color: var(--color-text-secondary); }
+.history-screen__load-more { margin-top: .75rem; }
+@media (max-width: 45rem) {
+  .history-screen__entry .thumb { width: 5.5rem; }
+  .history-screen__entry { grid-template-columns: auto minmax(0, 1fr); }
+  .history-screen__entry-actions { grid-column: 2; flex-direction: row; flex-wrap: wrap; }
 }
-
-.tap-target {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 40px;
-  min-height: 40px;
-  padding: 0.5rem 0.75rem;
-  box-sizing: border-box;
-}
-
-.tap-target:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
+@media (max-width: 36rem) {
+  .history-screen__entry .thumb { width: 4.6rem; }
+  .history-screen__entry { gap: .4rem .65rem; padding: .55rem .65rem; }
+  .history-screen__entry-actions { grid-column: 1 / -1; }
 }
 </style>

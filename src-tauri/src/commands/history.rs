@@ -275,7 +275,7 @@ where
             log(&line);
         }
         match read(store, cursor.as_ref()) {
-            Ok(page) => Ok(page_to_contract(page, system_downloads().as_deref())),
+            Ok(page) => Ok(page_to_contract(page, system_downloads().as_deref(), store)),
             Err(err) => {
                 log(&format!("history_page: чтение отказало: {err}"));
                 Err(HistoryUnavailableError {
@@ -471,25 +471,35 @@ fn foreign_cursor_log(cursor: &HistoryCursor) -> Option<String> {
     ))
 }
 
-fn page_to_contract(page: HistoryRecordsPage, system_downloads: Option<&Path>) -> HistoryPage {
+fn page_to_contract(
+    page: HistoryRecordsPage,
+    system_downloads: Option<&Path>,
+    store: &HistoryStore,
+) -> HistoryPage {
     HistoryPage {
         entries: page
             .records
             .into_iter()
-            .map(|record| entry_to_contract(record, system_downloads))
+            .map(|record| entry_to_contract(record, system_downloads, store))
             .collect(),
         next_cursor: page.next_cursor,
         notices: page.notices,
     }
 }
 
-fn entry_to_contract(record: HistoryRecord, system_downloads: Option<&Path>) -> HistoryEntry {
+fn entry_to_contract(
+    record: HistoryRecord,
+    system_downloads: Option<&Path>,
+    store: &HistoryStore,
+) -> HistoryEntry {
+    let thumbnail_data_url = store.thumbnail_data_url(&record.video_id);
     HistoryEntry {
         id: record.id.to_string(),
         folder_display: folder_display(&record.folder, system_downloads),
         video_id: record.video_id,
         url: record.url,
         title: record.title,
+        thumbnail_data_url,
         quality: record.quality,
         file_name: record.file_name,
         size_bytes: record.size_bytes,

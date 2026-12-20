@@ -18,10 +18,11 @@ import type { QueueTask } from '@/types/generated/queue'
  * обратная совместимость `useDownloadTaskStore.progress` — она удалена.
  */
 export function toDownloadProgress(task: QueueTask): DownloadProgress {
-  const { taskId, title, quality, plan, ...progress } = task
+  const { taskId, title, quality, plan, thumbnailUrl, ...progress } = task
   void taskId
   void title
   void quality
   void plan
+  void thumbnailUrl
   return progress
 }

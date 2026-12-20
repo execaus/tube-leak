@@ -81,7 +81,7 @@ const YTDLP_FAILURE_GENERIC_TEXT: ProbeErrorText = {
 const YTDLP_FAILURE_OUTDATED_TEXT: ProbeErrorText = {
   title: 'Не удалось получить данные о ролике',
   explanation:
-    'Похоже, встроенный yt-dlp устарел и не понимает текущий ответ YouTube. Обновление появится позже (E6); попробуйте другой ролик.',
+    'Возможно, загрузчик устарел. Проверьте обновления в настройках.',
   canRetry: true,
 }
 

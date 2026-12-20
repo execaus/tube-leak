@@ -1700,13 +1700,13 @@ async fn record_done(
     folder: &Path,
     file_name: &str,
     write: WriteDone,
-) {
+) -> Option<String> {
     let Some(history) = env.history.clone() else {
         eprintln!(
             "download: задача {} готова, но история не подключена — запись не сделана",
             task.id
         );
-        return;
+        return None;
     };
 
     let writer = Arc::clone(&history);
@@ -1714,24 +1714,27 @@ async fn record_done(
     let request = task.request.clone();
     let folder = folder.to_path_buf();
     let file_name = file_name.to_owned();
-    let written = tokio::task::spawn_blocking(move || {
-        write(&writer, &task_id, &request, folder, file_name);
-    })
-    .await;
+    let written =
+        tokio::task::spawn_blocking(move || write(&writer, &task_id, &request, folder, file_name))
+            .await;
 
-    if let Err(err) = written {
-        eprintln!(
-            "download: запись истории задачи {} прервана: {err}",
-            task.id
-        );
-        if let Ok(store) = history.store() {
-            store.record_write_failure(HistoryWriteFailure::StorageFailed);
+    match written {
+        Ok(id) => id,
+        Err(err) => {
+            eprintln!(
+                "download: запись истории задачи {} прервана: {err}",
+                task.id
+            );
+            if let Ok(store) = history.store() {
+                store.record_write_failure(HistoryWriteFailure::StorageFailed);
+            }
+            None
         }
     }
 }
 
 /// Тело блокирующей записи истории — [`write_done`] в бою (шов [`record_done`]).
-type WriteDone = fn(&HistoryState, &str, &StartDownloadRequest, PathBuf, String);
+type WriteDone = fn(&HistoryState, &str, &StartDownloadRequest, PathBuf, String) -> Option<String>;
 
 /// Тело [`record_done`] — на потоке блокирующего пула.
 fn write_done(
@@ -1740,7 +1743,7 @@ fn write_done(
     request: &StartDownloadRequest,
     folder: PathBuf,
     file_name: String,
-) {
+) -> Option<String> {
     let store = match history.store() {
         Ok(store) => store,
         Err(unavailable) => {
@@ -1749,7 +1752,7 @@ fn write_done(
                  запись не сделана",
                 unavailable.reason
             );
-            return;
+            return None;
         }
     };
 
@@ -1765,7 +1768,7 @@ fn write_done(
             } else {
                 HistoryWriteFailure::StorageFailed
             });
-            return;
+            return None;
         }
     };
 
@@ -1785,8 +1788,24 @@ fn write_done(
         finished_at_unix_secs: clock::now_unix_secs(),
     };
     match store.insert(&record) {
-        Ok(id) => eprintln!("download: задача {task_id} записана в историю под id {id}"),
-        Err(err) => eprintln!("download: задача {task_id} не записана в историю: {err}"),
+        Ok(id) => {
+            eprintln!("download: задача {task_id} записана в историю под id {id}");
+            #[cfg(not(test))]
+            if !record.video_id.is_empty() {
+                let directory = store.thumbnail_dir().to_path_buf();
+                let video_id = record.video_id.clone();
+                std::thread::spawn(move || {
+                    if let Err(err) = crate::storage::thumbnail::fetch_into(&directory, &video_id) {
+                        eprintln!("history: обложка ролика {video_id} не сохранена: {err}");
+                    }
+                });
+            }
+            Some(id.to_string())
+        }
+        Err(err) => {
+            eprintln!("download: задача {task_id} не записана в историю: {err}");
+            None
+        }
     }
 }
 
@@ -1847,7 +1866,7 @@ async fn run_task_with(
     // что подчистка сделала.
     let mut work = task.work.lock().await;
     let mut finished = None;
-    let progress = match end {
+    let mut progress = match end {
         TaskEnd::Done { file_name } => {
             // Готовый файл лежит под финальным именем; рабочие файлы задачи
             // рядом (потоки после склейки, хвосты фрагментов) — мусор, а Н-4
@@ -1872,6 +1891,7 @@ async fn run_task_with(
             DownloadProgress::Done {
                 file_name,
                 folder_display,
+                history_id: None,
             }
         }
         TaskEnd::Cancelled => {
@@ -1911,7 +1931,13 @@ async fn run_task_with(
     // Запись — раньше события: к моменту, когда о готовой задаче узнает
     // окно, она уже в базе (Ф-3).
     if let Some(file_name) = finished {
-        record_done(task, env, destination, &file_name, write).await;
+        let history_id = record_done(task, env, destination, &file_name, write).await;
+        if let DownloadProgress::Done {
+            history_id: slot, ..
+        } = &mut progress
+        {
+            *slot = history_id;
+        }
     }
 
     emitter.emit(progress);

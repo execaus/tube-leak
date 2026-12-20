@@ -1,36 +1,14 @@
 <script setup lang="ts">
 /**
- * Служебный экран проверки sidecar (Ф-9, Н-6, TL-8), предварённый экраном
- * подготовки yt-dlp при первом запуске (TL-17).
- *
- * # Порядок вызовов — критично (см. ревью TL-12/TL-17, #18)
- *
- * `check_sidecar` не вызывается, пока не разрешился промис `prepare_ytdlp`
- * — ни при каком сценарии, включая повторную проверку по кнопке. Во время
- * подготовки резолв пути к yt-dlp честно возвращает `notFound`, и
- * `check_sidecar` показал бы «Не нашли файл yt-dlp по ожидаемому пути» —
- * ложное утверждение при совершенно нормальном первом запуске. Поэтому обе
- * команды идут строго последовательно в {@link runPrepareAndCheckSidecar}
- * — единственном месте, откуда вообще вызывается `check()`, — а не
- * параллельно с гонкой на отрисовку.
- *
- * # Поднятие экрана подготовки
- *
- * Экран поднимается по приходу первого события `ytdlp://prepare`
- * (`stage` становится `unpacking` или `warmingUp`), а не по факту вызова
- * `prepare_ytdlp` — на тёплом запуске (обычный случай) событий нет вовсе,
- * и промис резолвится за доли секунды. Пока подготовка идёт, но событий
- * ещё не было (тёплый запуск целиком, либо сверхкороткое окно до первого
- * события на холодном), экран не «Запускаем…», а сразу тот же служебный
- * экран, что и после готовности: шапка с версией и все строки sidecar (три
- * с TL-111 — yt-dlp, ffmpeg, deno) в состоянии «Проверяем…» — это устраивает
- * и критерий приёмки 2 (служебный экран сразу), и исходный дизайн E1 (Ф-9,
- * Н-6, обе строки к t ≤ 3 с — тогда их было две), и не требует четвёртой
- * раскладки только ради доли секунды ожидания.
+ * Экраны остаются смонтированы при смене вкладок. Проверка компонентов
+ * начинается только после подготовки загрузчика, иначе первый запуск
+ * ошибочно сообщает об отсутствующем бинарнике. Отчёт живёт в настройках.
  */
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
+import AppIcon from '@/components/AppIcon.vue'
+import DestinationButton from '@/components/DestinationButton.vue'
 import AboutScreen from '@/components/AboutScreen.vue'
 import ExitConfirmDialog from '@/components/ExitConfirmDialog.vue'
 import HistoryScreen from '@/components/HistoryScreen.vue'
@@ -74,7 +52,7 @@ import {
 // пропустили, и он остался на 0.1.0 до следующего выпуска.
 // Расхождение ловится лишь частично: сторож лицензий заметит рассинхрон
 // `Cargo.lock` со снимком, но экран и имя установщика он не сверяет.
-const APP_VERSION = '0.1.6'
+const APP_VERSION = '0.2.0'
 
 const {
   stage,
@@ -228,20 +206,32 @@ const {
   outcomeAnnouncement,
 } = storeToRefs(downloadTaskStore)
 
-function onDownloadRequested(payload: {
+const probe = ref<InstanceType<typeof ProbeSection>>()
+const starting = ref(false)
+const diagnostics = ref<HTMLDetailsElement>()
+
+async function openDiagnostics(): Promise<void> {
+  await selectTab('settings')
+  if (!diagnostics.value) return
+  diagnostics.value.open = true
+  diagnostics.value.querySelector('summary')?.focus()
+}
+
+async function onDownloadRequested(payload: {
   url: string
   title: string
   streams: QualityStreams
   size: QualitySize
   quality: SelectedQuality
-}): void {
-  void downloadTaskStore.start({
-    url: payload.url,
-    title: payload.title,
-    streams: payload.streams,
-    size: payload.size,
-    quality: payload.quality,
-  })
+}): Promise<void> {
+  if (starting.value) return
+  starting.value = true
+  try {
+    const accepted = await downloadTaskStore.start(payload)
+    if (accepted) probe.value?.clearSubmitted()
+  } finally {
+    starting.value = false
+  }
 }
 
 /**
@@ -265,12 +255,12 @@ function onDownloadRequested(payload: {
  */
 type TabId = 'main' | 'history' | 'settings' | 'about'
 
-const TABS: { id: TabId; label: string }[] = [
-  { id: 'main', label: 'Главный' },
-  { id: 'history', label: 'История' },
-  { id: 'settings', label: 'Настройки' },
-  { id: 'about', label: 'О программе' },
-]
+const TABS = [
+  { id: 'main', label: 'Загрузки', icon: 'download' },
+  { id: 'history', label: 'История', icon: 'history' },
+  { id: 'settings', label: 'Настройки', icon: 'gear' },
+  { id: 'about', label: 'О программе', icon: 'info' },
+] as const
 
 const activeTab = ref<TabId>('main')
 
@@ -597,70 +587,45 @@ watch(activeTab, (tab) => {
   />
 
   <main class="screen">
-    <header>
-      <!--
-        `tabindex="-1"` (TL-92, дизайн E5 «Фокус при переключении экрана»):
-        цель программного фокуса при возврате на «Главный» с «Истории»/
-        «Настроек» — заголовок не входит в обычный порядок обхода Tab,
-        доступен только через `selectTab('main')`.
-      -->
-      <h1
-        ref="mainHeadingEl"
-        tabindex="-1"
-      >
-        tube-leak
-      </h1>
-      <!--
-        Версия — известна локально, sidecar не нужен, дизайн E1 держит её
-        видимой к t ≤ 3 с независимо от того, идёт ли ещё 40-секундная
-        подготовка (ревью TL-17, #18): раньше пряталась на время экрана
-        подготовки — больше не прячется.
-      -->
-      <p class="version">
-        версия {{ APP_VERSION }}
-      </p>
+    <header class="topbar">
+      <div class="topbar__inner">
+        <h1
+          ref="mainHeadingEl"
+          tabindex="-1"
+        >
+          <img
+            src="@/assets/tube-leak.png"
+            width="44"
+            height="44"
+            alt=""
+          >
+          tube-leak
+        </h1>
+        <div
+          ref="tablistEl"
+          class="tabs"
+          role="tablist"
+          aria-label="Разделы приложения"
+          @keydown="handleTablistKeydown"
+        >
+          <button
+            v-for="tab in TABS"
+            :id="`tab-${tab.id}`"
+            :key="tab.id"
+            type="button"
+            role="tab"
+            class="tabs__tab"
+            :aria-selected="activeTab === tab.id"
+            :aria-controls="`tabpanel-${tab.id}`"
+            :tabindex="activeTab === tab.id ? 0 : -1"
+            @click="selectTab(tab.id)"
+          >
+            <AppIcon :name="tab.icon" />
+            {{ tab.label }}
+          </button>
+        </div>
+      </div>
     </header>
-
-    <!--
-      Панель вкладок (Ф-16, TL-92, дизайн E5 «Навигация») — самый верхний
-      уровень разметки, рендерится безусловно: «Главный» ниже показывает
-      ровно то же самое, что показывал бы без вкладок вообще (экран
-      подготовки yt-dlp, его ошибку либо обычное содержимое E1–E4, без
-      изменений внутри), а «История»/«Настройки» не зависят от готовности
-      sidecar вовсе.
-    -->
-    <!--
-      Одна линия под панелью вкладок, не две (Н-1, правки ревью TL-92,
-      второй раунд): раньше нижняя граница `.tabs` (акцент под выбранной
-      вкладкой плюс серая полоса на всю ширину контейнера) шла вместе с
-      безусловным `<hr class="screen__divider">` сразу следом — макет
-      рисует ровно одну черту здесь. Граница у `.tabs` и остаётся
-      единственной линией; второй `<hr>` (ниже, перед содержимым панели)
-      условный и по-прежнему появляется только вместе со строкой
-      состояния — это отдельная, вторая черта макета, а не дубль первой.
-    -->
-    <div
-      ref="tablistEl"
-      class="tabs"
-      role="tablist"
-      aria-label="Разделы приложения"
-      @keydown="handleTablistKeydown"
-    >
-      <button
-        v-for="tab in TABS"
-        :id="`tab-${tab.id}`"
-        :key="tab.id"
-        type="button"
-        role="tab"
-        class="tabs__tab tap-target"
-        :aria-selected="activeTab === tab.id"
-        :aria-controls="`tabpanel-${tab.id}`"
-        :tabindex="activeTab === tab.id ? 0 : -1"
-        @click="selectTab(tab.id)"
-      >
-        {{ tab.label }}
-      </button>
-    </div>
 
     <!--
       Живая зона строки состояния — постоянный контейнер, не `v-if` (Н-3,
@@ -745,17 +710,12 @@ watch(activeTab, (tab) => {
       <button
         ref="backToMainButtonEl"
         type="button"
-        class="tap-target"
+        class="text-button"
         @click="selectTab('main')"
       >
-        На главный
+        К загрузкам
       </button>
     </p>
-
-    <hr
-      v-if="showQueueStatusRow"
-      class="screen__divider"
-    >
 
     <!--
       `v-show`, не `v-if`, на всех трёх панелях (doc-комментарий `activeTab`
@@ -783,89 +743,52 @@ watch(activeTab, (tab) => {
 
       <template v-else>
         <section
-          aria-live="polite"
-          :aria-busy="isLoading"
-        >
-          <SidecarStatusRow
-            fallback-name="yt-dlp"
-            :result="report?.ytDlp"
-          />
-          <SidecarStatusRow
-            fallback-name="ffmpeg"
-            :result="report?.ffmpeg"
-          />
-          <SidecarStatusRow
-            fallback-name="deno"
-            :result="report?.deno"
-          />
-        </section>
-
-        <footer
           v-if="showRetry"
-          class="screen__footer"
+          class="component-warning"
+          role="status"
         >
+          <div>
+            <p v-if="report?.ytDlp.status !== 'ok'">
+              Загрузчик не запустился. Повторите проверку или откройте сведения в настройках.
+            </p>
+            <p v-if="report?.ffmpeg.status !== 'ok'">
+              Не удастся соединить видео и звук. Проверьте компоненты.
+            </p>
+            <p v-if="report?.deno.status !== 'ok'">
+              Часть вариантов качества может быть недоступна.
+            </p>
+          </div>
           <button
             type="button"
-            class="tap-target"
             :disabled="isLoading"
             @click="check"
           >
             {{ isLoading ? 'Проверяем…' : 'Повторить проверку' }}
           </button>
-        </footer>
-
-        <!--
-          Блок «Обновление yt-dlp» (Ф-10, TL-59/TL-60, дизайн E6) — между
-          строками SidecarStatusRow и разделителем перед полем ссылки
-          (дизайн, «Где живёт блок»). Кнопка «Вернуться к …» и инлайн-
-          подтверждение рисуются самим блоком по снимку контура; вызов
-          самой команды отката (Р-3) — здесь, тем же приёмом, что «Проверить
-          сейчас»/`checkYtDlpUpdateNow`. `pending` (TL-120, issue #127) —
-          «ответ ещё не пришёл», отдельно от `snapshot.busy`: без него
-          кнопки выглядели бы живыми, пока откат без активной загрузки ждёт
-          переключения (до 24 с на холодном дереве).
-        -->
-        <YtDlpUpdateBlock
-          :snapshot="ytDlpUpdateSnapshot"
-          :pending="ytDlpUpdatePending"
-          :active-version="report?.ytDlp.version"
-          @check="checkYtDlpUpdateNow"
-          @rollback="rollBackYtDlpUpdate"
-        />
-
-        <!--
-          Разделитель — единственное, что явно отделяет «служебную» часть
-          экрана (E1, про инструменты) от «рабочей» (про конкретный ролик,
-          E2), чтобы ошибка ffmpeg или deno выше не путалась с состоянием
-          разбора ниже (дизайн E2, «Где живёт поле ссылки»).
-        -->
-        <hr class="screen__divider">
+          <button
+            class="text-button"
+            type="button"
+            @click="openDiagnostics"
+          >
+            Подробнее
+          </button>
+        </section>
 
         <ProbeSection
+          ref="probe"
           :yt-dlp-state="ytDlpState"
+          :has-tasks="queueTasks.length > 0 || !!downloadCommandError"
+          :queue-busy="!!exitConfirmActiveTask || exitConfirmWaitingCount > 0"
+          :starting="starting"
           @download="onDownloadRequested"
-        />
+          @diagnostics="openDiagnostics"
+        >
+          <template #destination>
+            <DestinationButton :queued="exitConfirmWaitingCount > 0" />
+          </template>
+        </ProbeSection>
 
-        <!--
-          Секция «Очередь загрузок» (дизайн E4) — рендерится тогда и только
-          тогда, когда есть хоть одна задача **или** есть отказ команды
-          управления загрузкой/очередью, который ещё не скрыт (ревью TL-45,
-          «Достижимый путь к молчаливому отказу», унаследовано TL-75): отказ
-          `start_download`/`dismiss_queue_task` и т.п. возможен и без
-          существующей задачи в списке. Пока ни того, ни другого нет, макет
-          не резервирует под секцию пустое место (дизайн E3, «Где живёт
-          задача экрана», унаследовано дизайном E4). Условие продублировано
-          здесь (а не только внутри `QueueSection`) ради разделителя —
-          `<hr>` не должен появляться перед пустой секцией.
-
-          Без собственного aria-live на разделителе секции (ревью TL-45,
-          «Заметки»): `DownloadCommandErrorBlock` несёт role="alert",
-          `DownloadPanel` — свою единственную живую зону для нетерминальных
-          фаз и role="status" для терминальных, `QueueWaitingRow` — свою.
-        -->
         <template v-if="queueTasks.length > 0 || downloadCommandError">
-          <hr class="screen__divider">
-
           <QueueSection
             :tasks="queueTasks"
             :awaiting-continue="awaitingContinue"
@@ -936,6 +859,38 @@ watch(activeTab, (tab) => {
         :app-version="APP_VERSION"
         :queue-busy="!!exitConfirmActiveTask || exitConfirmWaitingCount > 0"
       />
+      <details
+        v-if="!showPrepareScreen && !showPrepareError"
+        ref="diagnostics"
+        class="diagnostics"
+      >
+        <summary>Состояние компонентов</summary>
+        <section
+          aria-live="polite"
+          :aria-busy="isLoading"
+        >
+          <SidecarStatusRow
+            fallback-name="yt-dlp"
+            :result="report?.ytDlp"
+          />
+          <SidecarStatusRow
+            fallback-name="ffmpeg"
+            :result="report?.ffmpeg"
+          />
+          <SidecarStatusRow
+            fallback-name="deno"
+            :result="report?.deno"
+          />
+        </section>
+
+        <YtDlpUpdateBlock
+          :snapshot="ytDlpUpdateSnapshot"
+          :pending="ytDlpUpdatePending"
+          :active-version="report?.ytDlp.version"
+          @check="checkYtDlpUpdateNow"
+          @rollback="rollBackYtDlpUpdate"
+        />
+      </details>
     </section>
 
     <!--
@@ -966,135 +921,69 @@ watch(activeTab, (tab) => {
 </template>
 
 <style scoped>
-/*
- * Пересмотр ограничения E1 «без прокрутки» (дизайн E2): контентная область
- * (всё, что ниже шапки) может не поместиться по высоте с карточкой,
- * превью и лестницей до пяти строк. Шапка не закреплена принудительно —
- * никакого `position: sticky`/фиксированной высоты здесь нет, страница
- * прокручивается штатно средствами браузера/webview без дополнительной
- * разметки.
- */
 .screen {
-  max-width: 40rem;
-  margin: 0 auto;
-  padding: 1.5rem;
-  font-family: system-ui, -apple-system, sans-serif;
-}
-
-.screen__divider {
-  margin: 1.5rem 0;
-  border: none;
-  border-top: 1px solid var(--color-border);
-}
-
-.version {
-  margin: 0 0 1rem;
-  color: var(--color-text-muted);
-}
-
-.screen__footer {
-  margin-top: 1rem;
-}
-
-.tap-target {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 40px;
-  min-height: 40px;
-  padding: 0.5rem 1rem;
-  box-sizing: border-box;
-}
-
-.tap-target:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-}
-
-/*
- * Панель вкладок (TL-92) — выбранная вкладка отмечена нижней границей
- * акцентом: не текст, а декоративная граница элемента управления (тот же
- * разрешённый случай использования `--color-accent`, что и обводка
- * фокуса/левая граница активной задачи, см. doc-комментарий
- * `src/style.css`, «Акцент — один и тот же оттенок в обеих темах»).
- */
-.tabs {
   display: flex;
-  gap: 0.25rem;
-  margin-top: 1rem;
-  /*
-   * Раньше нижний отступ давал соседний безусловный `<hr>` (его верхнее
-   * поле 1.5rem) — теперь эта же линия и есть единственная черта под
-   * панелью (Н-1, правки ревью TL-92, второй раунд), поэтому поле
-   * переезжает сюда, чтобы раскладка ниже не сдвинулась.
-   */
-  margin-bottom: 1.5rem;
-  border-bottom: 1px solid var(--color-border);
+  flex-direction: column;
+  min-height: 100vh;
 }
 
-.tabs__tab {
-  background: none;
-  border: none;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  margin-bottom: -1px;
-  color: var(--color-text-secondary);
-}
-
-.tabs__tab[aria-selected='true'] {
-  border-bottom-color: var(--color-accent);
-  color: var(--color-text-strong);
-  font-weight: 600;
-}
-
-.queue-status-row {
+.topbar { background: var(--color-surface); border-bottom: 1px solid var(--color-border); }
+.topbar__inner, h1, .tabs, .queue-status-row, .component-warning {
   display: flex;
   align-items: center;
+}
+
+.topbar__inner {
+  max-width: 64rem;
   justify-content: space-between;
-  gap: 0.75rem;
-  margin: 0;
+  margin: auto;
+  gap: .75rem;
+  padding: .75rem clamp(1rem, 3vw, 2rem);
+}
+
+h1 { gap: .4rem; font-size: 1.35rem; font-weight: 740; letter-spacing: -.045em; }
+.tabs { gap: .15rem; }
+.tabs__tab {
   color: var(--color-text-secondary);
+  font-size: .91rem;
+  font-weight: 535;
+  padding-inline: .75rem;
+  background: none;
+  border-color: transparent;
 }
+.tabs__tab:hover, .tabs__tab[aria-selected='true'] { background: var(--color-accent-soft); }
+.tabs__tab[aria-selected='true'] { color: var(--color-accent); font-weight: 670; }
 
-.queue-status-row__text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+[role='tabpanel'], .queue-status-row { width: min(100% - 3.5rem, 45rem); margin-inline: auto; }
+[role='tabpanel'] { padding: 2rem 0; }
+#tabpanel-main { flex: 1; display: flex; flex-direction: column; padding-block: 1.1rem; }
+.queue-status-row, .component-warning {
+  border-radius: .85rem;
+  flex-wrap: wrap;
+  gap: .5rem;
+  padding: .7rem 1rem;
+  background: var(--color-accent-soft);
 }
-
-/* «●» перед названием активной задачи (С-3, правки ревью TL-92, второй раунд, макет дизайна «Навигация») — декоративный отступ до текста, сам знак aria-hidden в разметке. */
-.queue-status-row__bullet {
-  margin-right: 0.35rem;
+.queue-status-row { margin-top: 1rem; justify-content: space-between; }
+.queue-status-row__text { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.queue-status-row__bullet { color: var(--color-accent); margin-right: .35rem; }
+.component-warning { margin-bottom: 1rem; background: var(--color-warning); }
+.component-warning > div { flex: 1 1 15rem; }
+.component-warning p { color: var(--color-error); }
+.diagnostics { padding-block: 1.3rem; border-bottom: 1px solid var(--color-border); }
+@media (min-width: 45.01rem) and (max-height: 41rem) {
+  .topbar__inner { padding-block: .42rem; }
+  #tabpanel-main { padding-block: .65rem; }
 }
-
-/*
- * Заголовки-цели программного фокуса при переключении вкладки (дизайн
- * «Фокус при переключении экрана») — та же рамка, что у `.tap-target`,
- * чтобы фокус был заметен независимо от того, что именно его получило.
- */
-h1:focus-visible,
-h2:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
+@media (max-width: 45rem) {
+  .topbar__inner { flex-direction: column; padding: .6rem; gap: .35rem; }
+  h1 { font-size: 1.15rem; }
+  h1 img { width: 2.15rem; height: 2.15rem; }
+  .tabs { width: 100%; justify-content: space-between; }
+  .tabs__tab { padding-inline: .4rem; }
+  [role='tabpanel'], .queue-status-row { width: calc(100% - 2rem); }
 }
-
-/*
- * Постоянная живая зона строки состояния (Н-3, правки ревью TL-92, второй
- * раунд) — видна только скринридеру: `position: absolute` + `clip`, не
- * `display: none`/`visibility: hidden` (те убрали бы узел из дерева
- * доступности вместе с текстом). Тот же приём, что `.visually-hidden` в
- * `SidecarStatusRow.vue` — не общий класс между файлами (`<style scoped>`
- * в каждом компоненте), а не повторно используемый через дублирование.
- */
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
+@media (max-width: 36rem) {
+  .tabs__tab { flex: 1 1 auto; flex-direction: column; gap: .2rem; font-size: .8rem; padding-inline: .15rem; }
 }
 </style>

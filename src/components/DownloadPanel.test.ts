@@ -1,5 +1,8 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { createPinia } from 'pinia'
+import { describe, expect, it, vi } from 'vitest'
+
+import { useHistoryStore } from '@/stores/history'
 
 import type { DownloadErrorKind, DownloadProgress } from '@/types/generated/download'
 
@@ -67,6 +70,23 @@ describe('DownloadPanel — степпер фаз (нетерминальные 
     expect(downloadingStep?.text()).toContain('✓')
   })
 
+  it('reveals the saved file using only its history ID', async () => {
+    const pinia = createPinia()
+    const show = vi.spyOn(useHistoryStore(pinia), 'showInFolder').mockResolvedValue(undefined)
+    const wrapper = mount(DownloadPanel, {
+      global: { plugins: [pinia] },
+      props: {
+        displayTitle: TITLE,
+        plan: 'videoAndAudio',
+        progress: {
+          phase: 'done', fileName: 'video.mp4', folderDisplay: { kind: 'systemDownloads' }, historyId: 'entry-42',
+        },
+      },
+    })
+    await wrapper.get('.done-actions .primary-button').trigger('click')
+    expect(show).toHaveBeenCalledWith({ id: 'entry-42' })
+  })
+
   it('does not render a stepper at all for terminal phases', () => {
     const wrapper = mount(DownloadPanel, {
       props: {
@@ -77,6 +97,7 @@ describe('DownloadPanel — степпер фаз (нетерминальные 
     })
 
     expect(wrapper.find('.download-panel__steps').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Показать в папке')
   })
 })
 
@@ -372,7 +393,7 @@ describe('DownloadPanel — Готово', () => {
 
     expect(wrapper.find('[role="status"]').exists()).toBe(true)
     expect(wrapper.text()).toContain('Как приручить дракона.mp4')
-    expect(wrapper.text()).toContain('папке «Загрузки»')
+    expect(wrapper.text()).toContain('Папка «Загрузки»')
     expect(wrapper.findAll('button').map((b) => b.text())).toStrictEqual(['Скрыть'])
   })
 
@@ -398,7 +419,7 @@ describe('DownloadPanel — Готово', () => {
       },
     })
 
-    expect(wrapper.text()).toContain(`сохранён в папке ${path}.`)
+    expect(wrapper.text()).toContain(`Папка ${path}.`)
     expect(wrapper.text()).not.toContain('«Загрузки»')
   })
 })

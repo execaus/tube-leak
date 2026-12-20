@@ -38,7 +38,7 @@ export type SidecarCheckReport = { ytDlp: SidecarCheckResult, ffmpeg: SidecarChe
  * `exitCode` — при `nonZeroExit`, `timeoutMs` — при `timeout`); остальные
  * диагностические поля опциональны независимо от статуса.
  */
-export type SidecarCheckResult = { name: string, path: string, status: SidecarStatus, version?: string, 
+export type SidecarCheckResult = { name: string, path: string, status: SidecarStatus, version?: string,
 /**
  * Полная строка для диагностики в «Подробнее» (TL-15): первая строка
  * вывода версии бинарника, из которой разобрана `version`, — дословно,

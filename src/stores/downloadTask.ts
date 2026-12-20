@@ -441,6 +441,7 @@ export const useDownloadTaskStore = defineStore('downloadTask', () => {
       title: current.title,
       quality: current.quality,
       plan: current.plan,
+      ...(current.thumbnailUrl && { thumbnailUrl: current.thumbnailUrl }),
       ...rest,
     } as QueueTask
     const outcomeText = outcomeTextForTransition(current.phase, updated)
@@ -568,8 +569,8 @@ export const useDownloadTaskStore = defineStore('downloadTask', () => {
    * это дубль, Ф-8). Вставка в `tasks` — оптимистичная, по ответу самой
    * команды (см. doc класса выше, «Два разных способа узнать о задаче»).
    */
-  async function start(request: StartDownloadRequest): Promise<void> {
-    if (commandInFlight) return
+  async function start(request: StartDownloadRequest): Promise<boolean> {
+    if (commandInFlight) return false
     commandInFlight = true
     commandError.value = undefined
     try {
@@ -589,13 +590,18 @@ export const useDownloadTaskStore = defineStore('downloadTask', () => {
         plan: started.plan,
         ...initialQueueTaskPhaseFields(started.phase),
       } as QueueTask
-      tasks.value = [...tasks.value, newTask]
+      // Снимок очереди с обложкой мог прийти раньше ответа на команду.
+      // Не дублируем задачу и не затираем более свежую фазу.
+      if (!tasks.value.some(task => task.taskId === started.taskId)) {
+        tasks.value = [...tasks.value, newTask]
+      }
       // Не безусловный `clearStallTimer()` (до TL-79): постановка новой
       // задачи в хвост (Ф-2) не трогает уже идущую активную — если та
       // качается и уже накопила подозрение на зависание, посторонний
       // клик «Скачать» не должен молча его стереть. `syncStallTimer()`
       // сам решает, менялась ли активная задача (doc функции выше).
       syncStallTimer()
+      return true
     } catch (err) {
       console.error('start_download rejected', err)
       const failure = toDownloadCommandFailure(err)
@@ -608,6 +614,7 @@ export const useDownloadTaskStore = defineStore('downloadTask', () => {
       // «Настройки», не увидев `DownloadCommandErrorBlock` (`role="alert"`)
       // в скрытой секции.
       pushOutcomeAnnouncement(commandFailureAnnouncementText(failure))
+      return false
     } finally {
       commandInFlight = false
     }

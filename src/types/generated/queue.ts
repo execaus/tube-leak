@@ -39,12 +39,12 @@ export type QueuePauseReason = "ytDlpUpdate";
  * половинами одного и того же бинарника — версия в нём была бы полем,
  * которое никто не читает и однажды прочтёт неверно.
  */
-export type QueueSnapshot = { 
+export type QueueSnapshot = {
 /**
  * Все задачи очереди в порядке постановки — и нетерминальные, и ещё
  * не скрытые терминальные.
  */
-tasks: Array<QueueTask>, 
+tasks: Array<QueueTask>,
 /**
  * Очередь восстановлена после перезапуска приостановленной (Р-3) и
  * ни разу не запускалась в этом сеансе.
@@ -59,7 +59,7 @@ tasks: Array<QueueTask>,
  * состояние, которое UI обязан различать с первого же снимка, а не
  * выводить из того, что ключа не прислали.
  */
-awaitingContinue: boolean, 
+awaitingContinue: boolean,
 /**
  * Планировщик держит паузу между задачами. Присутствует только на
  * время самой паузы — в подавляющем большинстве сеансов не
@@ -88,28 +88,32 @@ pauseReason?: QueuePauseReason, };
  * [`QueueTask::reference`] — единственным способом получить ссылку на
  * задачу из самой задачи.
  */
-export type QueueTask = { 
+export type QueueTask = {
 /**
  * Идентификатор задачи — тот же, которым ключуются события
  * `download://progress` и которым зовут отмену, повтор и скрытие.
  */
-taskId: string, 
+taskId: string,
 /**
  * Название ролика, как его показала карточка E2.
  */
-title: string, 
+title: string,
 /**
  * Выбранный пункт лестницы — вторая половина заголовка.
  */
-quality: SelectedQuality, 
+quality: SelectedQuality,
+/**
+ * Обложка, которую UI может показать во время загрузки и после перезапуска.
+ */
+thumbnailUrl?: string,
 /**
  * Один поток или два, то есть будет ли шаг «Склейка».
  */
-plan: DownloadPlan, } & ({ "phase": "queued" } | { "phase": "fetching" } | { "phase": "downloading" } & DownloadingState | { "phase": "merging" } | { "phase": "done", 
+plan: DownloadPlan, } & ({ "phase": "queued" } | { "phase": "fetching" } | { "phase": "downloading" } & DownloadingState | { "phase": "merging" } | { "phase": "done",
 /**
  * Имя готового файла с фактическим расширением, без пути.
  */
-fileName: string, 
+fileName: string,
 /**
  * Папка, куда файл положен на самом деле (Ф-15, TL-83).
  *
@@ -119,7 +123,11 @@ fileName: string,
  * Объединение, а не строка: см. [`FolderDisplay`]. Поле
  * обязательное: папка у готового файла есть всегда.
  */
-folderDisplay: FolderDisplay, } | { "phase": "failed", error: DownloadError, } | { "phase": "cancelled", 
+folderDisplay: FolderDisplay,
+/**
+ * Запись истории для безопасной команды «Показать в папке».
+ */
+historyId?: string, } | { "phase": "failed", error: DownloadError, } | { "phase": "cancelled",
 /**
  * При отмене подчистка всегда полная, поэтому здесь бывает либо
  * `removed`, либо `nothingCreated` (отмена в `queued`) — разница
@@ -165,11 +173,11 @@ export type QueueTaskRef = { taskId: string, title: string, quality: SelectedQua
  * повторялся, а `streams` — непрозрачные идентификаторы форматов, из
  * которых «1080p» не выводится.
  */
-export type SelectedQuality = { 
+export type SelectedQuality = {
 /**
  * Вид пункта: обычная ступень, максимальное доступное, только аудио.
  */
-kind: QualityKind, 
+kind: QualityKind,
 /**
  * Ступень качества, как её показывает YouTube. Отсутствует у
  * `audioOnly` — ровно как у [`QualityItem::height_px`], откуда

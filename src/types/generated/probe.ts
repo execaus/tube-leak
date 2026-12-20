@@ -15,16 +15,16 @@
  * текст на экране: тексты для пользователя задаёт UI по классу (дизайн
  * E2), и stderr в них не попадает никогда (Н-4).
  */
-export type ProbeError = { kind: ProbeErrorKind, message: string, 
+export type ProbeError = { kind: ProbeErrorKind, message: string,
 /**
  * Только при `kind = ytDlpFailure`; для него заполняется всегда.
  */
-reason?: YtDlpFailureReason, 
+reason?: YtDlpFailureReason,
 /**
  * Только при `kind = timeout`: сработавший порог в секундах,
  * подставляется в текст ошибки («…за отведённое время (N с)»).
  */
-timeoutSecs?: number, 
+timeoutSecs?: number,
 /**
  * Отсутствует, когда деталей нет: `notAUrl` (процесс не запускался) и
  * вообще любой отказ, о котором нечего сказать технически.
@@ -43,11 +43,11 @@ details?: ProbeErrorDetails, };
  * [`crate::probe::ProbeFailure::to_contract`]). Иначе фронтенд получил бы
  * повод нарисовать «Подробнее», за которым пусто.
  */
-export type ProbeErrorDetails = { 
+export type ProbeErrorDetails = {
 /**
  * Хвост stderr процесса, обрезанный по длине.
  */
-stderrTail?: string, 
+stderrTail?: string,
 /**
  * Код завершения процесса yt-dlp, если процесс успел завершиться сам.
  */
@@ -72,17 +72,17 @@ export type ProbeErrorKind = "notAUrl" | "videoUnavailable" | "signInRequired" |
  * ролика нет превью — соответствующий элемент просто не рисуется
  * (превью — со статичным плейсхолдером, дизайн E2).
  */
-export type ProbeResult = { 
+export type ProbeResult = {
 /**
  * Название как есть, без обрезания и нормализации: К-1 требует
  * посимвольного совпадения с YouTube. Санитизация для имён файлов —
  * забота E3, не этого типа.
  */
-title: string, 
+title: string,
 /**
  * Длительность в секундах; форматирование в `м:сс`/`ч:мм:сс` — на UI.
  */
-durationSecs: number, channel?: string, 
+durationSecs: number, channel?: string,
 /**
  * URL превью, который webview грузит напрямую с CDN YouTube (Р-2).
  */
@@ -92,7 +92,7 @@ thumbnailUrl?: string, qualities: Array<QualityItem>, };
  * Строка лестницы качеств: что это за пункт, сколько примерно весит и что
  * скачивать, если пользователь выберет именно его.
  */
-export type QualityItem = { kind: QualityKind, 
+export type QualityItem = { kind: QualityKind,
 /**
  * Ступень качества в том виде, в каком её показывает YouTube: есть у
  * `standard` и `maxAvailable`, нет у `audioOnly`. Идёт в подпись

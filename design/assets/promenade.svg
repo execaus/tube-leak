@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" role="img" aria-label="Прогулка по набережной">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#f5b579"/><stop offset="1" stop-color="#ffe2ba"/></linearGradient>
+    <linearGradient id="sea" x2="0" y2="1"><stop stop-color="#6ca8b2"/><stop offset="1" stop-color="#286c80"/></linearGradient>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h320v180H0z"/>
+  <circle cx="250" cy="51" r="28" fill="#fff0c7"/>
+  <path fill="#718f9a" d="M0 95h320v85H0z"/>
+  <path fill="url(#sea)" d="M0 101q95-8 175 2t145-1v78H0z"/>
+  <path fill="#d7b18a" d="M0 120q94 13 177 8l-52 52H0z"/>
+  <path fill="none" stroke="#f5e6cf" stroke-width="4" d="M0 117q85 13 180 7M0 139q72 10 149 8"/>
+  <path fill="#594a44" d="M36 75h9v41h-9zm58 17h7v33h-7zm-65-9h22l-4-10H33zm57 14h14l-3-8h-8z"/>
+  <path fill="none" stroke="#e9d6b6" stroke-width="2" d="M0 93h172m-168 10h169"/>
+</svg>

@@ -656,6 +656,7 @@ struct PendingNotices {
 pub struct HistoryStore {
     conn: Mutex<Connection>,
     pending: Mutex<PendingNotices>,
+    thumbnail_dir: PathBuf,
 }
 
 impl HistoryStore {
@@ -773,7 +774,17 @@ impl HistoryStore {
                 base_recreated: recreated,
                 last_write_failed: None,
             }),
+            thumbnail_dir: data_dir.join("thumbnails"),
         })
+    }
+
+    #[cfg(not(test))]
+    pub fn thumbnail_dir(&self) -> &Path {
+        &self.thumbnail_dir
+    }
+
+    pub fn thumbnail_data_url(&self, video_id: &str) -> Option<String> {
+        super::thumbnail::data_url(&self.thumbnail_dir, video_id)
     }
 
     /// Вставляет запись Done одной транзакцией и возвращает её id.
@@ -880,12 +891,32 @@ impl HistoryStore {
     pub fn delete(&self, id: &str) -> Result<(), HistoryDeleteError> {
         let unknown = || HistoryDeleteError::UnknownRecord { id: id.to_owned() };
         let key = RecordId::parse(id).ok_or_else(unknown)?;
-        let changed = self
-            .connection()
+        let conn = self.connection();
+        let video_id: Option<String> = conn
+            .query_row(
+                "SELECT video_id FROM history WHERE id = ?1",
+                [key.get()],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(storage_error)?;
+        let changed = conn
             .execute("DELETE FROM history WHERE id = ?1", [key.get()])
             .map_err(storage_error)?;
         if changed == 0 {
             return Err(unknown());
+        }
+        if let Some(video_id) = video_id {
+            let remaining: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM history WHERE video_id = ?1",
+                    [&video_id],
+                    |row| row.get(0),
+                )
+                .map_err(storage_error)?;
+            if remaining == 0 {
+                let _ = super::thumbnail::remove(&self.thumbnail_dir, &video_id);
+            }
         }
         Ok(())
     }
@@ -900,7 +931,9 @@ impl HistoryStore {
             .map_err(storage_error)?;
         tx.execute("DELETE FROM history", [])
             .map_err(storage_error)?;
-        tx.commit().map_err(storage_error)
+        tx.commit().map_err(storage_error)?;
+        let _ = fs::remove_dir_all(&self.thumbnail_dir);
+        Ok(())
     }
 
     fn query_rows(

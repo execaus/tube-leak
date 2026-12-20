@@ -169,7 +169,7 @@ async function probeAndSelect(wrapper: Awaited<ReturnType<typeof mountReady>>, u
 describe('App — секция «Очередь загрузок» (эпик E3 → E4, TL-45 → TL-75)', () => {
   it('renders no queue section at all before any task exists', async () => {
     const wrapper = await mountReady()
-    expect(wrapper.text()).not.toContain('Очередь загрузок')
+    expect(wrapper.text()).not.toContain('Мои загрузки')
   })
 
   it('starts a task on "Скачать", showing the panel with a title built from title+quality, and passes quality in the request (TL-75, эпик E4)', async () => {
@@ -190,10 +190,10 @@ describe('App — секция «Очередь загрузок» (эпик E3 
       return Promise.resolve(started)
     })
 
-    await wrapper.findAll('button').find((b) => b.text() === 'Скачать')?.trigger('click')
+    await wrapper.get('.video-card__download')?.trigger('click')
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Очередь загрузок')
+    expect(wrapper.text()).toContain('Мои загрузки')
     expect(wrapper.text()).toContain('«Ролик A» — Только аудио')
   })
 
@@ -202,7 +202,7 @@ describe('App — секция «Очередь загрузок» (эпик E3 
     await probeAndSelect(wrapper, 'https://youtu.be/a', resultA)
 
     invokeMock.mockImplementationOnce(() => Promise.resolve(started))
-    await wrapper.findAll('button').find((b) => b.text() === 'Скачать')?.trigger('click')
+    await wrapper.get('.video-card__download')?.trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('«Ролик A» — Только аудио')
 
@@ -210,7 +210,7 @@ describe('App — секция «Очередь загрузок» (эпик E3 
     // обычно, первая задача не трогается. Кнопка «Скачать» больше не
     // заблокирована (TL-74) — постановка второй задачи штатна (Ф-2 E4).
     await probeAndSelect(wrapper, 'https://youtu.be/b', resultB)
-    const downloadButton = wrapper.findAll('button').find((b) => b.text() === 'Скачать')
+    const downloadButton = wrapper.get('.video-card__download')
     expect(downloadButton?.attributes('disabled')).toBeUndefined()
     expect(wrapper.text()).not.toContain('Уже идёт другая загрузка')
 
@@ -230,7 +230,7 @@ describe('App — секция «Очередь загрузок» (эпик E3 
     await probeAndSelect(wrapper, 'https://youtu.be/a', resultA)
 
     invokeMock.mockImplementationOnce(() => Promise.resolve(started))
-    await wrapper.findAll('button').find((b) => b.text() === 'Скачать')?.trigger('click')
+    await wrapper.get('.video-card__download')?.trigger('click')
     await flushPromises()
 
     invokeMock.mockImplementationOnce((command: string, args) => {
@@ -255,12 +255,12 @@ describe('App — секция «Очередь загрузок» (эпик E3 
 
     // «Скрыть» — команда ядра (дизайн E4, «Данные для API», п.5): список
     // ещё не меняется локально до подтверждения снимком.
-    expect(wrapper.text()).toContain('Очередь загрузок')
+    expect(wrapper.text()).toContain('Мои загрузки')
 
     emitQueueChanged({ tasks: [], awaitingContinue: false })
     await wrapper.vm.$nextTick()
 
-    expect(wrapper.text()).not.toContain('Очередь загрузок')
+    expect(wrapper.text()).not.toContain('Мои загрузки')
   })
 
   it('resumes progress events after a failed phase via retry — the stream is not filtered/unsubscribed (требование п.3, не изменилось в E4)', async () => {
@@ -268,7 +268,7 @@ describe('App — секция «Очередь загрузок» (эпик E3 
     await probeAndSelect(wrapper, 'https://youtu.be/a', resultA)
 
     invokeMock.mockImplementationOnce(() => Promise.resolve(started))
-    await wrapper.findAll('button').find((b) => b.text() === 'Скачать')?.trigger('click')
+    await wrapper.get('.video-card__download')?.trigger('click')
     await flushPromises()
 
     emitProgress({
@@ -300,14 +300,14 @@ describe('App — три задачи подряд, критерий приём�
 
     await probeAndSelect(wrapper, 'https://youtu.be/a', resultA)
     invokeMock.mockImplementationOnce(() => Promise.resolve({ taskId: 'task-1', phase: 'downloading', plan: 'singleStream' }))
-    await wrapper.findAll('button').find((b) => b.text() === 'Скачать')?.trigger('click')
+    await wrapper.get('.video-card__download')?.trigger('click')
     await flushPromises()
     emitProgress({ taskId: 'task-1', phase: 'downloading', state: 'running', percent: 30 })
     await wrapper.vm.$nextTick()
 
     await probeAndSelect(wrapper, 'https://youtu.be/b', resultB)
     invokeMock.mockImplementationOnce(() => Promise.resolve({ taskId: 'task-2', phase: 'queued', plan: 'singleStream' }))
-    await wrapper.findAll('button').find((b) => b.text() === 'Скачать')?.trigger('click')
+    await wrapper.get('.video-card__download')?.trigger('click')
     await flushPromises()
 
     const resultC: ProbeResult = {
@@ -317,7 +317,7 @@ describe('App — три задачи подряд, критерий приём�
     }
     await probeAndSelect(wrapper, 'https://youtu.be/c', resultC)
     invokeMock.mockImplementationOnce(() => Promise.resolve({ taskId: 'task-3', phase: 'queued', plan: 'singleStream' }))
-    await wrapper.findAll('button').find((b) => b.text() === 'Скачать')?.trigger('click')
+    await wrapper.get('.video-card__download')?.trigger('click')
     await flushPromises()
 
     expect(wrapper.text()).toContain('«Ролик A» — Только аудио')
@@ -335,16 +335,18 @@ describe('App — отказ по дублю (Ф-8/Р-5, К-9)', () => {
     await probeAndSelect(wrapper, 'https://youtu.be/a', resultA)
 
     invokeMock.mockImplementationOnce(() => Promise.resolve(started))
-    await wrapper.findAll('button').find((b) => b.text() === 'Скачать')?.trigger('click')
+    await wrapper.get('.video-card__download')?.trigger('click')
     await flushPromises()
 
-    // Тот же ролик, то же качество — повторный клик на всё ещё активной карточке.
+    // После подтверждения старта поле очищается. Снова вставляем тот же ролик.
+    expect(wrapper.find('.video-card').exists()).toBe(false)
+    await probeAndSelect(wrapper, 'https://youtu.be/a', resultA)
     invokeMock.mockRejectedValueOnce({
       kind: 'duplicateTask',
       message: 'CORE-DIAGNOSTIC-NOT-SCREEN-TEXT',
       existing: { taskId: 'task-1', title: 'Ролик A', quality: { kind: 'audioOnly' } },
     })
-    await wrapper.findAll('button').find((b) => b.text() === 'Скачать')?.trigger('click')
+    await wrapper.get('.video-card__download')?.trigger('click')
     await flushPromises()
 
     expect(wrapper.text()).toContain('Такая задача уже в очереди')
@@ -411,14 +413,14 @@ describe('App — отказ команды виден на экране, не �
     await probeAndSelect(wrapper, 'https://youtu.be/a', resultA)
 
     invokeMock.mockRejectedValueOnce({ kind: 'invalidUrl', message: 'CORE-DIAGNOSTIC-NOT-SCREEN-TEXT' })
-    await wrapper.findAll('button').find((b) => b.text() === 'Скачать')?.trigger('click')
+    await wrapper.get('.video-card__download')?.trigger('click')
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Очередь загрузок')
+    expect(wrapper.text()).toContain('Мои загрузки')
     expect(wrapper.text()).toContain('Ссылка не распознана')
     expect(wrapper.text()).not.toContain('CORE-DIAGNOSTIC-NOT-SCREEN-TEXT')
     expect(wrapper.findAll('button').some((b) => b.text() === 'Повторить')).toBe(false)
-    const downloadButton = wrapper.findAll('button').find((b) => b.text() === 'Скачать')
+    const downloadButton = wrapper.get('.video-card__download')
     expect(downloadButton?.attributes('disabled')).toBeUndefined()
   })
 
@@ -427,14 +429,14 @@ describe('App — отказ команды виден на экране, не �
     await probeAndSelect(wrapper, 'https://youtu.be/a', resultA)
 
     invokeMock.mockRejectedValueOnce({ kind: 'invalidUrl', message: 'diag' })
-    await wrapper.findAll('button').find((b) => b.text() === 'Скачать')?.trigger('click')
+    await wrapper.get('.video-card__download')?.trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('Ссылка не распознана')
 
     await wrapper.findAll('button').find((b) => b.text() === 'Скрыть')?.trigger('click')
     await wrapper.vm.$nextTick()
 
-    expect(wrapper.text()).not.toContain('Очередь загрузок')
+    expect(wrapper.text()).not.toContain('Мои загрузки')
     expect(wrapper.text()).not.toContain('Ссылка не распознана')
   })
 
@@ -454,10 +456,10 @@ describe('App — отказ команды виден на экране, не �
       expect(args).toMatchObject({ request: { url: 'https://youtu.be/a' } })
       return Promise.resolve(started)
     })
-    await wrapper.findAll('button').find((b) => b.text() === 'Скачать')?.trigger('click')
+    await wrapper.get('.video-card__download')?.trigger('click')
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Очередь загрузок')
+    expect(wrapper.text()).toContain('Мои загрузки')
     expect(wrapper.text()).not.toContain('Ссылка не распознана')
   })
 })
@@ -482,7 +484,7 @@ describe('App — диалог подтверждения выхода, наст
     const wrapper = await mountReady()
     await probeAndSelect(wrapper, 'https://youtu.be/a', resultA)
     invokeMock.mockImplementationOnce(() => Promise.resolve(started))
-    await wrapper.findAll('button').find((b) => b.text() === 'Скачать')?.trigger('click')
+    await wrapper.get('.video-card__download')?.trigger('click')
     await flushPromises()
     emitProgress({ taskId: 'task-1', phase: 'downloading', state: 'running', percent: 62 })
     await wrapper.vm.$nextTick()
@@ -499,7 +501,7 @@ describe('App — диалог подтверждения выхода, наст
     const wrapper = await mountReady()
     await probeAndSelect(wrapper, 'https://youtu.be/a', resultA)
     invokeMock.mockImplementationOnce(() => Promise.resolve(started))
-    await wrapper.findAll('button').find((b) => b.text() === 'Скачать')?.trigger('click')
+    await wrapper.get('.video-card__download')?.trigger('click')
     await flushPromises()
     emitProgress({ taskId: 'task-1', phase: 'downloading', state: 'running', percent: 10 })
     await wrapper.vm.$nextTick()
@@ -521,7 +523,7 @@ describe('App — диалог подтверждения выхода, наст
     const wrapper = await mountReady()
     await probeAndSelect(wrapper, 'https://youtu.be/a', resultA)
     invokeMock.mockImplementationOnce(() => Promise.resolve(started))
-    await wrapper.findAll('button').find((b) => b.text() === 'Скачать')?.trigger('click')
+    await wrapper.get('.video-card__download')?.trigger('click')
     await flushPromises()
     emitProgress({ taskId: 'task-1', phase: 'downloading', state: 'running', percent: 10 })
     await wrapper.vm.$nextTick()
@@ -541,13 +543,13 @@ describe('App — диалог подтверждения выхода, наст
     const wrapper = await mountReady()
     await probeAndSelect(wrapper, 'https://youtu.be/a', resultA)
     invokeMock.mockImplementationOnce(() => Promise.resolve(started))
-    await wrapper.findAll('button').find((b) => b.text() === 'Скачать')?.trigger('click')
+    await wrapper.get('.video-card__download')?.trigger('click')
     await flushPromises()
     emitProgress({ taskId: 'task-1', phase: 'cancelled', partialData: 'removed' })
     await wrapper.vm.$nextTick()
     // Панель ещё видна («Скрыть» не нажато) — терминальность решает диалог,
     // а не видимость панели.
-    expect(wrapper.text()).toContain('Очередь загрузок')
+    expect(wrapper.text()).toContain('Мои загрузки')
 
     await attemptWindowClose()
     await flushPromises()
@@ -560,14 +562,14 @@ describe('App — диалог подтверждения выхода, наст
     const wrapper = await mountReady()
     await probeAndSelect(wrapper, 'https://youtu.be/a', resultA)
     invokeMock.mockImplementationOnce(() => Promise.resolve({ taskId: 'task-1', phase: 'downloading', plan: 'singleStream' }))
-    await wrapper.findAll('button').find((b) => b.text() === 'Скачать')?.trigger('click')
+    await wrapper.get('.video-card__download')?.trigger('click')
     await flushPromises()
     emitProgress({ taskId: 'task-1', phase: 'downloading', state: 'running', percent: 62 })
     await wrapper.vm.$nextTick()
 
     await probeAndSelect(wrapper, 'https://youtu.be/b', resultB)
     invokeMock.mockImplementationOnce(() => Promise.resolve({ taskId: 'task-2', phase: 'queued', plan: 'singleStream' }))
-    await wrapper.findAll('button').find((b) => b.text() === 'Скачать')?.trigger('click')
+    await wrapper.get('.video-card__download')?.trigger('click')
     await flushPromises()
 
     const resultC: ProbeResult = {
@@ -577,7 +579,7 @@ describe('App — диалог подтверждения выхода, наст
     }
     await probeAndSelect(wrapper, 'https://youtu.be/c', resultC)
     invokeMock.mockImplementationOnce(() => Promise.resolve({ taskId: 'task-3', phase: 'queued', plan: 'singleStream' }))
-    await wrapper.findAll('button').find((b) => b.text() === 'Скачать')?.trigger('click')
+    await wrapper.get('.video-card__download')?.trigger('click')
     await flushPromises()
 
     await attemptWindowClose()

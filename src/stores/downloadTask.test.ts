@@ -63,12 +63,31 @@ describe('useDownloadTaskStore — start (постановка в хвост о�
     invokeMock.mockResolvedValueOnce(started)
     const store = useDownloadTaskStore()
 
-    await store.start(request)
+    await expect(store.start(request)).resolves.toBe(true)
 
     expect(invokeMock).toHaveBeenCalledWith('start_download', { request })
     expect(store.tasks).toStrictEqual([
       { taskId: 'task-1', title: 'Как приручить дракона', quality: request.quality, plan: 'videoAndAudio', phase: 'queued' },
     ])
+  })
+
+  it('keeps an early snapshot and its thumbnail when start and progress arrive later', async () => {
+    const thumbnailUrl = 'https://i.ytimg.com/vi/example/default.jpg'
+    const store = useDownloadTaskStore()
+    invokeMock.mockResolvedValueOnce({ tasks: [], awaitingContinue: false } satisfies QueueSnapshot)
+    await store.initialize()
+    invokeMock.mockImplementationOnce(async () => {
+      emitQueueChanged({
+        tasks: [{ ...started, phase: 'fetching', title: request.title, quality: request.quality, thumbnailUrl }],
+        awaitingContinue: false,
+      })
+      return started
+    })
+    await expect(store.start(request)).resolves.toBe(true)
+    expect(store.tasks).toHaveLength(1)
+    expect(store.tasks[0]?.phase).toBe('fetching')
+    emitProgress({ taskId: started.taskId, phase: 'downloading', state: 'running', percent: 10 })
+    expect(store.tasks[0]).toMatchObject({ phase: 'downloading', thumbnailUrl })
   })
 
   it('subscribes to download://progress before invoking the command', async () => {
@@ -89,7 +108,7 @@ describe('useDownloadTaskStore — start (постановка в хвост о�
     })
     const store = useDownloadTaskStore()
 
-    await expect(store.start(request)).resolves.toBeUndefined()
+    await expect(store.start(request)).resolves.toBe(false)
 
     expect(store.tasks).toStrictEqual([])
     expect(consoleErrorSpy).toHaveBeenCalled()

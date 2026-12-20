@@ -275,7 +275,7 @@ describe('App — warm start (no prepare events)', () => {
     const wrapper = mount(App)
     await flushPromises()
 
-    expect(wrapper.text()).toContain('версия 0.1.6')
+    expect(wrapper.text()).toContain('версия 0.2.0')
     expect(wrapper.text()).toContain('2026.08.20')
     expect(wrapper.text()).toContain('7.1')
     expect(wrapper.text()).toContain('2.9.6')
@@ -305,7 +305,7 @@ describe('App — first-run preparation (unpacking → warmingUp → ready)', ()
     // До первого события — не пустое окно: версия и все три строки sidecar
     // видны сразу (Ф-9/Н-6), check_sidecar при этом ещё не вызван (см.
     // блок «order of calls»).
-    expect(wrapper.text()).toContain('версия 0.1.6')
+    expect(wrapper.text()).toContain('версия 0.2.0')
     expect(wrapper.text().match(/Проверяем…/g)).toHaveLength(3)
 
     capturedHandler?.({ payload: { stage: 'unpacking', percent: 4, etaSecs: 1 } })
@@ -314,7 +314,7 @@ describe('App — first-run preparation (unpacking → warmingUp → ready)', ()
     expect(wrapper.text()).toContain('4%')
     // Версия остаётся видимой даже во время экрана подготовки (ревью TL-17,
     // #18, «Версия приложения — всегда в шапке»).
-    expect(wrapper.text()).toContain('версия 0.1.6')
+    expect(wrapper.text()).toContain('версия 0.2.0')
 
     capturedHandler?.({ payload: { stage: 'warmingUp', percent: 60, etaSecs: 14 } })
     await wrapper.vm.$nextTick()
@@ -331,14 +331,14 @@ describe('App — first-run preparation (unpacking → warmingUp → ready)', ()
     // Версия по-прежнему видна — и на экране подготовки её не прячут
     // (ревью TL-17, #18), и заодно не мигает служебным экраном раньше
     // времени из-за события `ready`, пришедшего раньше промиса.
-    expect(wrapper.text()).toContain('версия 0.1.6')
+    expect(wrapper.text()).toContain('версия 0.2.0')
 
     resolvePrepare(preparedCold)
     await flushPromises()
 
     expect(wrapper.text()).not.toContain('Распаковываем')
     expect(wrapper.text()).not.toContain('Готовим yt-dlp')
-    expect(wrapper.text()).toContain('версия 0.1.6')
+    expect(wrapper.text()).toContain('версия 0.2.0')
     expect(wrapper.text()).toContain('2026.08.20')
   })
 
@@ -402,7 +402,7 @@ describe('App — preparation failure', () => {
     await flushPromises()
 
     expect(wrapper.text()).not.toContain('Не удалось подготовить yt-dlp')
-    expect(wrapper.text()).toContain('версия 0.1.6')
+    expect(wrapper.text()).toContain('версия 0.2.0')
     expect(wrapper.text()).toContain('2026.08.20')
   })
 
@@ -477,11 +477,8 @@ describe('App — service screen (unchanged behaviour from TL-8)', () => {
     expect(wrapper.text()).toContain('ffmpeg')
     expect(wrapper.text()).toContain('deno')
     expect(wrapper.text().match(/Проверяем…/g)).toHaveLength(3)
-    // Не «нет ни одной кнопки вовсе» — блок «Обновление yt-dlp» (TL-59)
-    // всегда рисует «Проверить сейчас» (неактивной, пока свой снимок не
-    // пришёл, см. doc `routeInvoke` выше); точный список подписей — не
-    // «отсутствует конкретно „Повторить проверку“» (doc `buttonLabels`).
-    expect(buttonLabels(wrapper)).toStrictEqual(['Проверить сейчас'])
+    // На главной виден только ввод ссылки. Проверка компонентов доступна в настройках.
+    expect(buttonLabels(wrapper)).toStrictEqual(['Вставить ссылку', 'Где взять ссылку?'])
 
     resolveCheck(okReport)
     await flushPromises()
@@ -496,7 +493,7 @@ describe('App — service screen (unchanged behaviour from TL-8)', () => {
     expect(wrapper.text()).toContain('2.9.6')
     // См. doc-комментарий у предыдущего теста и `buttonLabels` — точный
     // список, не отсутствие одной конкретной подписи.
-    expect(buttonLabels(wrapper)).toStrictEqual(['Проверить сейчас'])
+    expect(buttonLabels(wrapper)).toStrictEqual(['Вставить ссылку', 'Где взять ссылку?'])
   })
 
   it('shows the retry button when at least one row is not Ok, for a mixed ok/timeout report', async () => {
@@ -614,7 +611,7 @@ describe('App — service screen (unchanged behaviour from TL-8)', () => {
     // settings_get (эпик E5, TL-94 — тоже висит вечно), check_sidecar × 2.
     expect(invokeMock).toHaveBeenCalledTimes(7)
     expect(invokeMock.mock.calls.filter(([cmd]) => cmd === 'prepare_ytdlp')).toHaveLength(1)
-    expect(buttonLabels(wrapper)).toStrictEqual(['Проверить сейчас'])
+    expect(buttonLabels(wrapper)).toStrictEqual(['Вставить ссылку', 'Где взять ссылку?'])
   })
 })
 
@@ -634,7 +631,7 @@ describe('App — link probe section gating by yt-dlp status only (эпик E2, 
 
     const input = wrapper.find('input')
     expect(input.attributes('disabled')).toBeDefined()
-    expect(input.attributes('placeholder')).toBe('Проверяем yt-dlp…')
+    expect(input.attributes('placeholder')).toBe('Проверяем загрузчик…')
 
     resolveCheck(okReport)
     await flushPromises()
@@ -690,7 +687,7 @@ describe('App — link probe section gating by yt-dlp status only (эпик E2, 
     const input = wrapper.find('input')
     expect(input.attributes('disabled')).toBeDefined()
     expect(input.attributes('placeholder')).toBe(
-      'Разбор ссылок недоступен, пока не решена проблема с yt-dlp выше',
+      'Загрузчик пока недоступен',
     )
   })
 })

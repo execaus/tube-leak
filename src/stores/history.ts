@@ -522,14 +522,14 @@ export const useHistoryStore = defineStore('history', () => {
    * `historyShowInFolderTexts.ts`); `unavailable` — та же блокировка
    * экрана, что у `delete_history_record`/`clear_history` выше.
    */
-  async function showInFolder(entry: HistoryEntry): Promise<void> {
+  async function showInFolder(entry: Pick<HistoryEntry, 'id'> & Partial<Pick<HistoryEntry, 'fileStatus'>>): Promise<void> {
     try {
       await invoke<void>(SHOW_IN_FOLDER_COMMAND, { id: entry.id })
       showInFolderErrors.value = withoutKey(showInFolderErrors.value, entry.id)
     } catch (err) {
       const failure = toShowInFolderFailure(err)
       const isExpectedFileMissing =
-        failure.kind === 'fileMissing' && entry.fileStatus.kind === 'missing' && entry.fileStatus.folderExists
+        failure.kind === 'fileMissing' && entry.fileStatus?.kind === 'missing' && entry.fileStatus.folderExists
       if (isExpectedFileMissing) {
         showInFolderErrors.value = withoutKey(showInFolderErrors.value, entry.id)
         return

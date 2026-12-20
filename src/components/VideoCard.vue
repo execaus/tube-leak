@@ -42,11 +42,14 @@ import type { ProbeResult, QualityItem, QualitySize, QualityStreams } from '@/ty
 import type { SelectedQuality } from '@/types/generated/queue'
 import { formatDuration } from '@/utils/formatDuration'
 
+import AppIcon from './AppIcon.vue'
 import QualityLadder from './QualityLadder.vue'
 import VideoThumbnail from './VideoThumbnail.vue'
 
 const props = defineProps<{
   result: ProbeResult
+  starting?: boolean
+  queueBusy?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -62,7 +65,13 @@ function onSelect(item: QualityItem | undefined): void {
 }
 
 /** Единственный оставшийся повод недоступности — ничего не выбрано в лестнице (TL-74, Ф-2 E4). */
-const downloadDisabled = computed(() => selected.value === undefined)
+const downloadDisabled = computed(() => selected.value === undefined || props.starting === true)
+const buttonText = computed(() => {
+  if (props.starting) return 'Добавляем…'
+  if (!selected.value) return 'Скачать'
+  if (props.queueBusy) return 'Добавить в очередь'
+  return selected.value.kind === 'audioOnly' ? 'Скачать аудио' : 'Скачать видео'
+})
 
 function onDownloadClick(): void {
   const item = selected.value
@@ -87,7 +96,11 @@ function onDownloadClick(): void {
         v-if="result.thumbnailUrl"
         :src="result.thumbnailUrl"
         alt=""
-      />
+      >
+        <p class="video-card__duration">
+          {{ formatDuration(result.durationSecs) }}
+        </p>
+      </VideoThumbnail>
       <div class="video-card__info">
         <h2 class="video-card__title">
           {{ result.title }}
@@ -98,81 +111,72 @@ function onDownloadClick(): void {
         >
           {{ result.channel }}
         </p>
-        <p class="video-card__duration">
+        <p
+          v-if="!result.thumbnailUrl"
+          class="video-card__duration"
+        >
           {{ formatDuration(result.durationSecs) }}
         </p>
       </div>
     </div>
 
+    <h3>Выберите качество</h3>
     <QualityLadder
       :items="result.qualities"
       @update:selected="onSelect"
     />
 
-    <button
-      type="button"
-      class="tap-target video-card__download"
-      :disabled="downloadDisabled"
-      @click="onDownloadClick"
-    >
-      Скачать
-    </button>
+    <div class="video-card__actions">
+      <slot />
+      <button
+        type="button"
+        class="primary-button video-card__download"
+        :disabled="downloadDisabled"
+        @click="onDownloadClick"
+      >
+        <AppIcon name="download" />
+        {{ buttonText }}
+      </button>
+    </div>
   </article>
 </template>
 
 <style scoped>
-.video-card {
-  margin-top: 0.75rem;
-}
-
-.video-card__top {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  align-items: flex-start;
-}
-
-.video-card__info {
-  min-width: 0;
-  flex: 1;
-}
-
-.video-card__title {
-  margin: 0 0 0.25rem;
-  font-size: 1.05rem;
+.video-card { margin-top: 1.3rem; }
+.video-card__top { display: flex; gap: 1.05rem; align-items: center; }
+.video-card__info { min-width: 0; flex: 1; }
+.video-card__title { font-size: 1.28rem; line-height: 1.25; }
+.video-card__channel { margin-top: .36rem; }
+.thumb .video-card__duration {
+  position: absolute;
+  right: .35rem;
+  bottom: .35rem;
+  background: var(--color-time);
+  color: var(--color-on-accent);
+  border-radius: .26rem;
+  padding: .05rem .32rem;
+  font-size: .79rem;
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
-  line-height: 1.35;
-  white-space: normal;
-  overflow-wrap: break-word;
 }
-
-.video-card__channel {
-  margin: 0 0 0.25rem;
-  color: var(--color-text-muted);
-  font-size: 0.9rem;
-}
-
-.video-card__duration {
-  margin: 0;
-  color: var(--color-text-muted);
-}
-
-.video-card__download {
-  margin-top: 0.75rem;
-}
-
-.tap-target {
-  display: inline-flex;
+h3 { margin: 1.15rem 0 .55rem; font-size: 1.06rem; }
+.video-card__actions {
+  display: flex;
   align-items: center;
-  justify-content: center;
-  min-width: 40px;
-  min-height: 40px;
-  padding: 0.5rem 0.75rem;
-  box-sizing: border-box;
+  justify-content: space-between;
+  gap: .7rem;
+  margin-top: .6rem;
 }
-
-.tap-target:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
+.video-card__download { min-width: 12rem; margin-left: auto; flex-shrink: 0; }
+@media (max-height: 41rem) {
+  .video-card { margin-top: .83rem; }
+  h3 { margin: .8rem 0 .42rem; }
+}
+@media (max-width: 36rem) {
+  .video-card__actions { flex-wrap: wrap; }
+  .video-card__download { width: 100%; }
+  .video-card__title { font-size: 1.12rem; }
+  .video-card__channel { font-size: .92rem; }
+  .video-card__top { gap: .75rem; }
 }
 </style>

@@ -106,7 +106,7 @@ const FIXTURES_BY_KIND: Record<BlockProbeErrorKind, FixtureVariant[]> = {
       message: DECOY_MESSAGE,
       expectedTitle: 'Не удалось получить данные о ролике',
       expectedExplanation:
-        'Похоже, встроенный yt-dlp устарел и не понимает текущий ответ YouTube. Обновление появится позже (E6); попробуйте другой ролик.',
+        'Возможно, загрузчик устарел. Проверьте обновления в настройках.',
       expectedCanRetry: true,
     },
   ],

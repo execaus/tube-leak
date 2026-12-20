@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ProbeError, ProbeResult } from '@/types/generated/probe'
@@ -38,7 +38,7 @@ describe('ProbeSection — гейт по статусу yt-dlp (дизайн E2,
     const wrapper = mount(ProbeSection, { props: { ytDlpState: 'checking' } })
     const input = wrapper.find('input')
     expect(input.attributes('disabled')).toBeDefined()
-    expect(input.attributes('placeholder')).toBe('Проверяем yt-dlp…')
+    expect(input.attributes('placeholder')).toBe('Проверяем загрузчик…')
   })
 
   it('disables the field with a hint (not repeating the sidecar error text) when yt-dlp is not ok', () => {
@@ -46,7 +46,7 @@ describe('ProbeSection — гейт по статусу yt-dlp (дизайн E2,
     const input = wrapper.find('input')
     expect(input.attributes('disabled')).toBeDefined()
     expect(input.attributes('placeholder')).toBe(
-      'Разбор ссылок недоступен, пока не решена проблема с yt-dlp выше',
+      'Загрузчик пока недоступен',
     )
   })
 
@@ -54,17 +54,55 @@ describe('ProbeSection — гейт по статусу yt-dlp (дизайн E2,
     const wrapper = mount(ProbeSection, { props: { ytDlpState: 'ready' } })
     const input = wrapper.find('input')
     expect(input.attributes('disabled')).toBeUndefined()
-    expect(input.attributes('placeholder')).toBe('Вставьте ссылку на ролик YouTube')
+    expect(input.attributes('placeholder')).toBe('Ссылка на видео YouTube')
   })
 })
 
 describe('ProbeSection — состояние 0, пусто', () => {
   it('shows the example hint and the permanent responsibility disclaimer (Р-3), nothing else', () => {
     const wrapper = mount(ProbeSection, { props: { ytDlpState: 'ready' } })
-    expect(wrapper.text()).toContain('например, https://www.youtube.com/watch?v=…')
-    expect(wrapper.text()).toContain('Скачивайте только то, на что у вас есть право')
+    expect(wrapper.text()).toContain('Под видео нажмите «Поделиться» и скопируйте ссылку.')
+    expect(wrapper.text()).toContain('Скачивайте только те видео, на которые у вас есть права.')
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
     expect(wrapper.find('[role="radiogroup"]').exists()).toBe(false)
+  })
+})
+
+describe('ProbeSection — вставка из буфера обмена', () => {
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it('reads the clipboard only on a click and trims whitespace', async () => {
+    const readText = vi.fn().mockResolvedValue('  https://youtu.be/clip  ')
+    vi.stubGlobal('navigator', { clipboard: { readText } })
+    const wrapper = mount(ProbeSection, { props: { ytDlpState: 'ready' } })
+    expect(readText).not.toHaveBeenCalled()
+    await wrapper.get('.paste').trigger('click')
+    await flushPromises()
+    expect(readText).toHaveBeenCalledTimes(1)
+    expect(wrapper.get('input').element.value).toBe('https://youtu.be/clip')
+  })
+
+  it('keeps manual input when permission is denied', async () => {
+    vi.stubGlobal('navigator', { clipboard: { readText: vi.fn().mockRejectedValue(new Error('denied')) } })
+    const wrapper = mount(ProbeSection, { props: { ytDlpState: 'ready' } })
+    await wrapper.get('.paste').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.probe-section__inline-error').text()).toContain('правой кнопкой')
+    await wrapper.get('input').setValue('https://youtu.be/manual')
+    expect(wrapper.get('.probe-section__inline-error').text()).toBe('')
+    expect(wrapper.get('input').element.value).toBe('https://youtu.be/manual')
+  })
+
+  it('ignores clipboard data that arrives after a manual edit', async () => {
+    let finish!: (text: string) => void
+    const readText = () => new Promise<string>((resolve) => { finish = resolve })
+    vi.stubGlobal('navigator', { clipboard: { readText } })
+    const wrapper = mount(ProbeSection, { props: { ytDlpState: 'ready' } })
+    await wrapper.get('.paste').trigger('click')
+    await wrapper.get('input').setValue('https://youtu.be/manual')
+    finish('https://youtu.be/late')
+    await flushPromises()
+    expect(wrapper.get('input').element.value).toBe('https://youtu.be/manual')
   })
 })
 
@@ -208,7 +246,7 @@ describe('ProbeSection — ретрансляция запроса скачив�
     })
 
     await wrapper.find('input[type="radio"]').setValue(true)
-    await wrapper.findAll('button').find((b) => b.text() === 'Скачать')?.trigger('click')
+    await wrapper.get('.video-card__download')?.trigger('click')
 
     expect(wrapper.emitted('download')).toStrictEqual([
       [
@@ -237,7 +275,7 @@ describe('ProbeSection — ретрансляция запроса скачив�
     })
 
     await wrapper.find('input[type="radio"]').setValue(true)
-    await wrapper.findAll('button').find((b) => b.text() === 'Скачать')?.trigger('click')
+    await wrapper.get('.video-card__download')?.trigger('click')
 
     const emitted = wrapper.emitted('download')
     expect(emitted?.[0]?.[0]).toMatchObject({ url: 'https://youtu.be/a' })
@@ -254,7 +292,7 @@ describe('ProbeSection — ретрансляция запроса скачив�
     })
     await wrapper.find('input[type="radio"]').setValue(true)
 
-    const downloadButton = wrapper.findAll('button').find((b) => b.text() === 'Скачать')
+    const downloadButton = wrapper.get('.video-card__download')
     expect(downloadButton?.attributes('disabled')).toBeUndefined()
     expect(wrapper.text()).not.toContain('Уже идёт другая загрузка')
   })

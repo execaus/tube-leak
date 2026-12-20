@@ -67,11 +67,29 @@ describe('HistoryScreen — пустая история', () => {
     const wrapper = await mountScreen()
 
     expect(wrapper.text()).toContain('История пуста. Здесь появятся ролики после первой завершённой загрузки.')
-    expect(wrapper.findAll('button').find((b) => b.text() === 'Очистить')).toBeUndefined()
+    expect(wrapper.findAll('button').find((b) => b.text() === 'Очистить историю')).toBeUndefined()
   })
 })
 
 describe('HistoryScreen — список и статус файла (Ф-5, таблица трёх случаев)', () => {
+  it('loads only local data images, including when an older entry has no thumbnail', async () => {
+    const thumbnailDataUrl = 'data:image/webp;base64,AAAA'
+    invokeMock.mockResolvedValueOnce({
+      entries: [
+        entry({ thumbnailDataUrl }),
+        entry({ id: '2', thumbnailDataUrl: 'https://i.ytimg.com/vi/remote/default.jpg' }),
+        entry({ id: '3' }),
+      ],
+      notices: [],
+    } satisfies HistoryPage)
+    const wrapper = await mountScreen()
+    expect(wrapper.findAll('img').map((img) => img.attributes('src'))).toEqual([thumbnailDataUrl])
+    await wrapper.get('img').trigger('load')
+    expect(wrapper.get('img').classes()).not.toContain('thumb__img--hidden')
+    await wrapper.get('img').trigger('error')
+    expect(wrapper.get('img').classes()).toContain('thumb__img--hidden')
+  })
+
   it('renders title, meta line and folder path for a present entry, with both action buttons', async () => {
     invokeMock.mockResolvedValueOnce({
       entries: [entry()],
@@ -79,12 +97,12 @@ describe('HistoryScreen — список и статус файла (Ф-5, та�
     } satisfies HistoryPage)
     const wrapper = await mountScreen()
 
-    expect(wrapper.text()).toContain('«Как приручить дракона» — 1080p')
-    expect(wrapper.text()).toContain('mp4')
+    expect(wrapper.get('.history-screen__entry-title').text()).toBe('Как приручить дракона.mp4')
+    expect(wrapper.get('.history-screen__entry-meta').text()).toContain('1080p')
     expect(wrapper.text()).toContain('214 МБ')
     expect(wrapper.text()).toContain('/Users/execaus/Movies/YouTube')
     expect(wrapper.findAll('button').find((b) => b.text() === 'Показать в папке')).toBeDefined()
-    const deleteButton = wrapper.findAll('button').find((b) => b.text() === 'Удалить')
+    const deleteButton = wrapper.findAll('button').find((b) => b.text() === 'Убрать из истории')
     expect(deleteButton?.attributes('aria-label')).toBe(
       'Удалить запись «Как приручить дракона» — 1080p из истории',
     )
@@ -123,7 +141,7 @@ describe('HistoryScreen — список и статус файла (Ф-5, та�
 
     expect(wrapper.text()).toContain('Файл сейчас не на месте, папка «Загрузки» тоже не существует.')
     expect(wrapper.findAll('button').find((b) => b.text() === 'Показать в папке')).toBeUndefined()
-    expect(wrapper.findAll('button').find((b) => b.text() === 'Удалить')).toBeDefined()
+    expect(wrapper.findAll('button').find((b) => b.text() === 'Убрать из истории')).toBeDefined()
   })
 })
 
@@ -156,7 +174,7 @@ describe('HistoryScreen — история недоступна (Ф-1 б/в/д)'
 
     expect(wrapper.text()).toContain('файл базы данных создан более новой версией tube-leak')
     expect(wrapper.find('.history-screen__list').exists()).toBe(false)
-    expect(wrapper.findAll('button').find((b) => b.text() === 'Очистить')).toBeUndefined()
+    expect(wrapper.findAll('button').find((b) => b.text() === 'Очистить историю')).toBeUndefined()
   })
 
   it('renders the noAccess paragraph', async () => {
@@ -255,7 +273,7 @@ describe('HistoryScreen — удаление и очистка (С-4)', () => {
     expect(wrapper.findAll('.history-screen__entry')).toHaveLength(1)
 
     invokeMock.mockResolvedValueOnce(undefined)
-    await wrapper.findAll('button').find((b) => b.text() === 'Удалить')?.trigger('click')
+    await wrapper.findAll('button').find((b) => b.text() === 'Убрать из истории')?.trigger('click')
     await flushPromises()
 
     expect(wrapper.find('[role="alertdialog"]').exists()).toBe(false)
@@ -267,7 +285,7 @@ describe('HistoryScreen — удаление и очистка (С-4)', () => {
     invokeMock.mockResolvedValueOnce({ entries: [entry()], notices: [] } satisfies HistoryPage)
     const wrapper = await mountScreen()
 
-    await wrapper.findAll('button').find((b) => b.text() === 'Очистить')?.trigger('click')
+    await wrapper.findAll('button').find((b) => b.text() === 'Очистить историю')?.trigger('click')
     expect(wrapper.find('[role="alertdialog"]').exists()).toBe(true)
 
     invokeMock.mockClear()
@@ -283,7 +301,7 @@ describe('HistoryScreen — удаление и очистка (С-4)', () => {
     invokeMock.mockResolvedValueOnce({ entries: [entry()], notices: [] } satisfies HistoryPage)
     const wrapper = await mountScreen()
 
-    await wrapper.findAll('button').find((b) => b.text() === 'Очистить')?.trigger('click')
+    await wrapper.findAll('button').find((b) => b.text() === 'Очистить историю')?.trigger('click')
     invokeMock.mockResolvedValueOnce(undefined)
     await wrapper.findAll('button').find((b) => b.text() === 'Очистить всё')?.trigger('click')
     await flushPromises()
@@ -296,7 +314,7 @@ describe('HistoryScreen — удаление и очистка (С-4)', () => {
     invokeMock.mockResolvedValueOnce({ entries: [entry()], notices: [] } satisfies HistoryPage)
     const wrapper = await mountScreen()
 
-    await wrapper.findAll('button').find((b) => b.text() === 'Очистить')?.trigger('click')
+    await wrapper.findAll('button').find((b) => b.text() === 'Очистить историю')?.trigger('click')
     invokeMock.mockResolvedValueOnce(undefined)
     await wrapper.findAll('button').find((b) => b.text() === 'Очистить всё')?.trigger('click')
     await flushPromises()
@@ -309,7 +327,7 @@ describe('HistoryScreen — удаление и очистка (С-4)', () => {
     const wrapper = await mountScreen()
 
     invokeMock.mockRejectedValueOnce({ kind: 'writeFailed', message: 'diag' })
-    await wrapper.findAll('button').find((b) => b.text() === 'Удалить')?.trigger('click')
+    await wrapper.findAll('button').find((b) => b.text() === 'Убрать из истории')?.trigger('click')
     await flushPromises()
 
     expect(wrapper.findAll('.history-screen__entry')).toHaveLength(1)
@@ -325,7 +343,7 @@ describe('HistoryScreen — удаление и очистка (С-4)', () => {
     const wrapper = await mountScreen()
 
     invokeMock.mockRejectedValueOnce({ kind: 'unknownRecord', message: 'diag' })
-    await wrapper.findAll('button').find((b) => b.text() === 'Удалить')?.trigger('click')
+    await wrapper.findAll('button').find((b) => b.text() === 'Убрать из истории')?.trigger('click')
     await flushPromises()
 
     expect(wrapper.findAll('.history-screen__entry')).toHaveLength(0)
@@ -337,7 +355,7 @@ describe('HistoryScreen — удаление и очистка (С-4)', () => {
     const wrapper = await mountScreen()
 
     invokeMock.mockRejectedValueOnce({ kind: 'writeFailed', message: 'diag' })
-    await wrapper.findAll('button').find((b) => b.text() === 'Удалить')?.trigger('click')
+    await wrapper.findAll('button').find((b) => b.text() === 'Убрать из истории')?.trigger('click')
     await flushPromises()
 
     const text = wrapper.get('[role="alert"].history-screen__command-error').text()
@@ -383,7 +401,7 @@ describe('HistoryScreen — С-7 (правки ревью TL-93, второй р
     const wrapper = await mountScreen()
 
     invokeMock.mockResolvedValueOnce(undefined)
-    await wrapper.findAll('button').find((b) => b.text() === 'Удалить')?.trigger('click')
+    await wrapper.findAll('button').find((b) => b.text() === 'Убрать из истории')?.trigger('click')
     await flushPromises()
 
     expect(wrapper.emitted('requestHeadingFocus')).toHaveLength(1)
@@ -621,7 +639,7 @@ describe('HistoryScreen — выход из недоступности по ак
     await flushPromises()
 
     invokeMock.mockRejectedValueOnce({ kind: 'unavailable', reason: 'noAccess', message: 'diag' })
-    await wrapper.findAll('button').find((b) => b.text() === 'Удалить')?.trigger('click')
+    await wrapper.findAll('button').find((b) => b.text() === 'Убрать из истории')?.trigger('click')
     await flushPromises()
     expect(wrapper.find('.history-screen__unavailable').exists()).toBe(true)
 

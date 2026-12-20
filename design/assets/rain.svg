@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" role="img" aria-label="Дождь в сосновом лесу">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#748c9b"/><stop offset="1" stop-color="#243d4d"/></linearGradient>
+    <linearGradient id="water" x2="0" y2="1"><stop stop-color="#426370"/><stop offset="1" stop-color="#19313c"/></linearGradient>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h320v180H0z"/>
+  <path fill="#b4c5be" opacity=".38" d="M0 68q80-35 160-9t160-3v54H0z"/>
+  <path fill="#1d3c40" d="m0 110 24-49 23 49 16-40 24 40 32-65 34 65 20-39 22 39 34-56 27 56 23-46 22 46 22-53 29 53v70H0z"/>
+  <path fill="url(#water)" d="M0 126q70-12 160 1t160-4v57H0z"/>
+  <path fill="none" stroke="#c8d8d2" stroke-opacity=".5" stroke-width="2" d="m42 8-27 52m82-42L75 61m85-45-27 57m88-53-24 51m89-47-23 55m45-65-23 55M22 140h75m38 13h93m-154 13h64m110-22h54"/>
+</svg>

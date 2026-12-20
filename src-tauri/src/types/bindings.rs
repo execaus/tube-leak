@@ -325,7 +325,15 @@ fn render_expected() -> BTreeMap<String, String> {
             .split_once('\n')
             .map(|(_, rest)| rest.to_owned())
             .expect("сгенерированный файл без пометки генератора");
-        rendered.insert(name, format!("{HEADER}{without_note}"));
+        let mut clean = without_note
+            .lines()
+            .map(str::trim_end)
+            .collect::<Vec<_>>()
+            .join("\n");
+        if without_note.ends_with('\n') {
+            clean.push('\n');
+        }
+        rendered.insert(name, format!("{HEADER}{clean}"));
     }
 
     // Нижняя граница у эталона. Без неё пустая карта прошла бы всю сверку
@@ -490,7 +498,7 @@ fn every_optional_field_of_the_contract_is_omitted_when_absent() {
     /// граница и заводилась. Меняется вместе с контрактом, одной строкой,
     /// и это осознанная просьба к автору нового поля посмотреть на
     /// сторожа.
-    const OPTIONAL_FIELDS: usize = 38;
+    const OPTIONAL_FIELDS: usize = 41;
 
     let mut checked = 0usize;
     let contract: Vec<&str> = contract_source().lines().collect();

@@ -1,23 +1,11 @@
 <script setup lang="ts">
-/**
- * Превью 16:9 карточки ролика (дизайн E2, раздел «Превью», решение
- * владельца Р-2). Только рендерится, если у карточки вообще есть
- * `thumbnailUrl` — родитель не монтирует этот компонент при его отсутствии
- * (то же правило, что и для имени канала: нет данных — элемент просто не
- * рисуется).
- *
- * «Грузится» и «не загрузилось» — сознательно один и тот же статичный
- * плейсхолдер без анимации (никакого спиннера): пользователю всё равно
- * нечего с этим сделать, а вечно крутящийся значок на неудачной загрузке
- * выглядел бы как ещё один «не отвечает» (урок E1). `<img>` рендерится
- * всегда (когда есть `src`), чтобы получать `load`/`error`, но визуально
- * скрыт до успешной загрузки — плейсхолдер лежит в той же области поверх
- * него, `object-fit: cover` не даёт сдвига layout при подстановке картинки.
- */
+/** Одна область 16:9 без скачка разметки при отсутствии превью или ошибке. */
 import { ref, watch } from 'vue'
 
+import AppIcon from './AppIcon.vue'
+
 const props = defineProps<{
-  src: string
+  src?: string
   alt: string
 }>()
 
@@ -43,7 +31,9 @@ function onError(): void {
 <template>
   <div class="thumb">
     <img
+      v-if="props.src"
       :key="props.src"
+      referrerpolicy="no-referrer"
       :src="props.src"
       :alt="props.alt"
       class="thumb__img"
@@ -55,19 +45,21 @@ function onError(): void {
       v-show="!loaded"
       class="thumb__placeholder"
       aria-hidden="true"
-    >🎬</span>
+    ><AppIcon name="video" /></span>
+    <slot />
   </div>
 </template>
 
 <style scoped>
 .thumb {
   position: relative;
-  width: 160px;
-  height: 90px;
+  width: 9.5rem;
+  aspect-ratio: 16 / 9;
+  border-radius: .68rem;
   flex-shrink: 0;
   overflow: hidden;
   background: var(--color-surface-muted);
-  border: 1px solid var(--color-border-strong);
+
 }
 
 .thumb__img {
@@ -92,5 +84,11 @@ function onError(): void {
   justify-content: center;
   font-size: 2rem;
   color: var(--color-text-faint);
+}
+@media (max-height: 41rem) {
+  .thumb { width: 9rem; }
+}
+@media (max-width: 36rem) {
+  .thumb { width: 6.8rem; }
 }
 </style>

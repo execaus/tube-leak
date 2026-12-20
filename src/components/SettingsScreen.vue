@@ -22,7 +22,8 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import AppUpdateBlock from '@/components/AppUpdateBlock.vue'
 
-import { pickDestinationFolder } from '@/composables/usePickFolder'
+import { useChooseDestination } from '@/composables/useChooseDestination'
+import AppIcon from './AppIcon.vue'
 import { useSettingsStore } from '@/stores/settings'
 import type { SettingsField } from '@/types/generated/settings'
 import { clampAttempts, parseAttemptsInput } from '@/utils/parseAttemptsInput'
@@ -93,29 +94,7 @@ const folderErrorText = computed(() => (store.folderError ? getFolderSaveErrorTe
 
 const pickFolderButtonEl = ref<HTMLButtonElement>()
 
-/**
- * Отказ самого диалога (правка ревью TL-94): до регистрации плагина в
- * Rust (TL-84) `open()` из `@tauri-apps/plugin-dialog` бросает исключение
- * на собранном приложении — тот же путь воспроизводится тестом на
- * замоканном `pickDestinationFolder`. Молчаливый провал здесь неотличим
- * от «пользователь ничего не нажал», поэтому исключение показывается тем
- * же способом, что и остальные ошибки поля (`role="alert"`).
- */
-const folderDialogErrorVisible = ref(false)
-
-async function onPickFolder(): Promise<void> {
-  let path: string | null
-  try {
-    path = await pickDestinationFolder()
-  } catch (err) {
-    console.error('pickDestinationFolder rejected', err)
-    folderDialogErrorVisible.value = true
-    return
-  }
-  folderDialogErrorVisible.value = false
-  if (path === null) return
-  await store.setDestinationFolder({ kind: 'custom', path })
-}
+const { onPickFolder, folderDialogErrorVisible } = useChooseDestination()
 
 /**
  * После успешного сброса кнопка «Сбросить к «Загрузки»» пропадает из DOM
@@ -329,11 +308,6 @@ async function onResetAttempts(): Promise<void> {
     </template>
 
     <template v-else>
-      <p class="settings-screen__intro">
-        Папка, шаблон и число попыток применяются к новым и ещё не начатым задачам очереди; та, что качается прямо
-        сейчас, доводится по прежним значениям (см. подсказки под каждым полем).
-      </p>
-
       <p
         v-if="store.wholeFileReset"
         class="settings-screen__whole-file-reset"
@@ -344,16 +318,45 @@ async function onResetAttempts(): Promise<void> {
       </p>
 
       <!-- Папка назначения (Ф-11, С-5, С-6) -->
-      <section class="settings-screen__field">
-        <h3>Папка назначения</h3>
+      <section class="settings-screen__field settings-screen__folder">
+        <div>
+          <h3>Папка назначения</h3>
+          <p class="settings-screen__folder-path">
+            {{ folderPathText }}
+          </p>
+        </div>
+        <div class="settings-screen__actions">
+          <button
+            ref="pickFolderButtonEl"
+            type="button"
+            class="tap-target"
+            :disabled="store.folderSaving"
+            @click="onPickFolder"
+          >
+            <AppIcon name="folder" />
+            Выбрать папку…
+          </button>
+          <button
+            v-if="canResetFolder"
+            type="button"
+            class="tap-target"
+            :disabled="store.folderSaving"
+            @click="onResetFolder"
+          >
+            Сбросить к «Загрузки»
+          </button>
+        </div>
+        <p
+          v-if="queueBusy"
+          class="settings-screen__intro"
+        >
+          Изменения затронут новые и ожидающие загрузки. Текущая завершится с прежними настройками.
+        </p>
         <p
           v-if="isFieldReset('destinationFolder')"
           class="settings-screen__field-reset"
         >
           ⓘ {{ FIELD_RESET_BADGE_TEXT }}
-        </p>
-        <p class="settings-screen__folder-path">
-          {{ folderPathText }}
         </p>
         <p
           v-if="folderMissingWarningVisible"
@@ -382,28 +385,18 @@ async function onResetAttempts(): Promise<void> {
         >
           Не удалось открыть окно выбора папки.
         </p>
-        <div class="settings-screen__actions">
-          <button
-            ref="pickFolderButtonEl"
-            type="button"
-            class="tap-target"
-            :disabled="store.folderSaving"
-            @click="onPickFolder"
-          >
-            Выбрать папку…
-          </button>
-          <button
-            v-if="canResetFolder"
-            type="button"
-            class="tap-target"
-            :disabled="store.folderSaving"
-            @click="onResetFolder"
-          >
-            Сбросить к «Загрузки»
-          </button>
-        </div>
       </section>
+    </template>
 
+    <AppUpdateBlock
+      :current-version="appVersion"
+      :queue-busy="queueBusy"
+    />
+    <details
+      v-if="store.loaded && !store.ipcFailure"
+      class="settings-screen__advanced"
+    >
+      <summary>Имена файлов и повторные попытки</summary>
       <!-- Шаблон имени файла (Ф-12, С-7) -->
       <section class="settings-screen__field">
         <h3>
@@ -541,11 +534,7 @@ async function onResetAttempts(): Promise<void> {
           ✕ {{ attemptsErrorText }}
         </p>
       </section>
-    </template>
-    <AppUpdateBlock
-      :current-version="appVersion"
-      :queue-busy="queueBusy"
-    />
+    </details>
   </div>
 </template>
 
@@ -572,9 +561,24 @@ async function onResetAttempts(): Promise<void> {
 }
 
 .settings-screen__field {
-  margin: 1.5rem 0;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid var(--color-border-subtle);
+  padding-block: 1.3rem;
+}
+.settings-screen p { font-size: .94rem; }
+.settings-screen__folder, .settings-screen__advanced {
+  border-bottom: 1px solid var(--color-border);
+}
+.settings-screen__advanced { padding-block: 1.3rem; }
+.settings-screen__folder {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .7rem;
+  justify-content: space-between;
+}
+.settings-screen__folder > p { width: 100%; }
+.settings-screen__folder > div:first-child { flex: 1 1 12rem; min-width: 0; }
+.settings-screen__folder :is(h3, .settings-screen__folder-path) {
+  margin: 0;
 }
 
 .settings-screen__field h3 {

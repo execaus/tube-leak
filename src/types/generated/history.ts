@@ -47,13 +47,13 @@ export type HistoryCursor = { finishedAtUnixSecs: number, id: string, };
 /**
  * Одна запись истории — то, что видит одна строка списка.
  *
- * Состав — минимум из данных `Done` (Р-2): длительности, канала и превью
- * здесь нет и не будет без отдельного решения. **Сырого пути папки нет**:
+ * Состав — данные `Done` (Р-2) и локально сохранённая обложка;
+ * длительность и канал не записываются. **Сырого пути папки нет**:
  * «Показать в папке» принимает `id`, и путь ядро строит из собственной
  * копии записи (Ф-8). Фронтенду путь нужен только как текст, и этот текст —
  * [`Self::folder_display`].
  */
-export type HistoryEntry = { 
+export type HistoryEntry = {
 /**
  * Идентификатор записи. Для фронтенда непрозрачен: уходит обратно в
  * `delete_history_record`, `show_in_folder` и в [`HistoryCursor`], но не
@@ -68,43 +68,47 @@ export type HistoryEntry = {
  * заново. Иначе `id` и курсор в руках открытого экрана указали бы на
  * чужую запись, и «Удалить» стёрло бы не ту строку.
  */
-id: string, 
+id: string,
 /**
  * Канонический id ролика (TL-72) — то же значение, по которому очередь
  * сравнивает дубли.
  */
-videoId: string, 
+videoId: string,
 /**
  * Ссылка в том виде, в каком её вставили. Показывается текстом, а не
  * активной ссылкой (граница продукта).
  */
-url: string, 
+url: string,
 /**
  * Название ролика, как его показала карточка E2.
  */
-title: string, 
+title: string,
+/**
+ * Локально сохранённая обложка; доступна и без сети.
+ */
+thumbnailDataUrl?: string,
 /**
  * Выбранный пункт лестницы — вторая половина заголовка
  * ««Название» — качество».
  */
-quality: SelectedQuality, 
+quality: SelectedQuality,
 /**
  * Имя готового файла с расширением, без пути.
  */
-fileName: string, 
+fileName: string,
 /**
  * Папка на момент завершения — по тому же правилу, что у `Done`.
  */
-folderDisplay: FolderDisplay, 
+folderDisplay: FolderDisplay,
 /**
  * Размер файла в байтах, снятый с диска в момент записи (Ф-2).
  */
-sizeBytes: number, 
+sizeBytes: number,
 /**
  * Время завершения, Unix-секунды UTC. Относительное время
  * («3 часа назад») строит интерфейс.
  */
-finishedAtUnixSecs: number, 
+finishedAtUnixSecs: number,
 /**
  * Файл на месте или нет — на момент этого запроса.
  */
@@ -135,18 +139,18 @@ export type HistoryNotice = { "kind": "baseRecreated" } | { "kind": "lastWriteFa
 /**
  * Ответ `history_page`: одна порция истории, новые записи сверху.
  */
-export type HistoryPage = { 
+export type HistoryPage = {
 /**
  * Не больше [`HISTORY_PAGE_SIZE`] записей, строго по убыванию пары
  * `(finishedAt, id)`. Порядок и сравнение `id` задаёт ядро (doc
  * [`HistoryCursor`]). UI не сортирует.
  */
-entries: Array<HistoryEntry>, 
+entries: Array<HistoryEntry>,
 /**
  * Курсор следующей порции. Отсутствует, когда записей старше этих нет;
  * по нему интерфейс и прячет «Показать ещё».
  */
-nextCursor?: HistoryCursor, 
+nextCursor?: HistoryCursor,
 /**
  * Однократные пометки ([`HistoryNotice`]). Пустой список — пометок нет,
  * и так выглядит подавляющее большинство ответов.
@@ -201,11 +205,11 @@ export type HistoryWriteFailure = "diskFull" | "noAccess" | "storageFailed";
  * (`xdg-open` не установлен), не даёт ни кода, ни stderr; её причина — в
  * `message`.
  */
-export type LauncherFailureDetails = { 
+export type LauncherFailureDetails = {
 /**
  * Код завершения программы показа, если она успела завершиться.
  */
-exitCode?: number, 
+exitCode?: number,
 /**
  * Хвост stderr программы показа, обрезанный по длине.
  */
