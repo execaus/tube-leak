@@ -30,6 +30,7 @@
 use std::path::PathBuf;
 
 use super::error::SidecarError;
+#[cfg(not(test))]
 use crate::types::LaunchFailedReason;
 
 /// Возвращает путь к sidecar-бинарнику `name` — `"ffmpeg"` или `"deno"`
