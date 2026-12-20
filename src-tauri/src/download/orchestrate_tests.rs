@@ -3589,10 +3589,65 @@ async fn a_stalled_stream_is_retried_like_a_lost_connection() {
 }
 
 #[tokio::test]
+async fn selected_formats_without_first_byte_keep_one_deadline_and_retry() {
+    // После `[info] ... Downloading 1 format(s)` yt-dlp может печатать
+    // служебные строки о повторах запроса к CDN, не получая ни байта.
+    // Они не должны бесконечно продлевать «yt-dlp запускается».
+    let dir = tempfile::tempdir().unwrap();
+    let task = new_task(request(streams(None, Some("140"))));
+    let sink = RecordingSink::new();
+    let launcher = ScriptedLauncher::new(
+        dir.path(),
+        vec![
+            Script::stalled()
+                .line("[youtube] aqz-KE-bpKQ: Downloading webpage")
+                .advance(Duration::from_secs(4))
+                .line("[info] aqz-KE-bpKQ: Downloading 1 format(s): 140")
+                .advance(Duration::from_secs(9))
+                .line("[download] Retrying first media request (1/3)")
+                .advance(Duration::from_secs(9))
+                .line("[download] Retrying first media request (2/3)"),
+            Script::ok()
+                .line(&destination_line(
+                    dir.path(),
+                    "aqz-KE-bpKQ.Big Buck Bunny.f140.m4a",
+                ))
+                .lines(fixture_progress("audio-only.json", "140"))
+                .creates("aqz-KE-bpKQ.Big Buck Bunny.f140.m4a"),
+        ],
+    );
+    launcher.observe(&task);
+
+    tokio::time::pause();
+    run_task(
+        &task,
+        &launcher,
+        &ScriptedFfmpeg::merging(),
+        &sink,
+        dir.path(),
+    )
+    .await;
+    tokio::time::resume();
+
+    let call = &launcher.calls()[0];
+    let first_byte_deadline = Some(call.line_times[1] + NO_PROGRESS_TIMEOUT);
+    assert_eq!(call.deadlines[1..], [first_byte_deadline; 3]);
+    assert!(matches!(
+        launcher.snapshots()[1].1,
+        DownloadProgress::Downloading(DownloadingState::Running { .. })
+    ));
+    assert!(sink.events().iter().any(|progress| matches!(
+        progress,
+        DownloadProgress::Downloading(DownloadingState::WaitingRetry { .. })
+    )));
+    assert!(matches!(sink.last(), DownloadProgress::Done { .. }));
+}
+
+#[tokio::test]
 async fn silence_during_preparation_is_a_yt_dlp_failure_not_a_lost_connection() {
     // Мёртвая сеть на подготовке печатает строку каждые 10 с (замер в doc
     // FETCH_SILENCE_TIMEOUT) и до этого срока не доходит. Значит срок,
-    // сработавший **до первой строки прогресса**, означает зависший
+    // сработавший **до выбора форматов**, означает зависший
     // процесс, а не сеть, — и класс у него свой.
     let dir = tempfile::tempdir().unwrap();
     let task = new_task(request(streams(None, Some("140"))));

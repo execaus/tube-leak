@@ -985,7 +985,7 @@ pub struct DownloadError {
     rename_all_fields = "camelCase"
 )]
 pub enum DownloadingState {
-    /// Байты идут (или только что пошли).
+    /// Форматы выбраны: ждём первые байты либо уже получаем поток.
     Running {
         /// Какой поток принимается. Присутствует только у задачи с двумя
         /// потоками ([`DownloadPlan::VideoAndAudio`]); при одном потоке
