@@ -27,7 +27,10 @@ export async function listMembers(type, archivePath) {
     }).catch((err) => {
       throw new Error(`listing zip members of ${archivePath}: ${err.message}`, { cause: err })
     })
-    return stdout.split('\n').filter((line) => line.length > 0 && !line.endsWith('/'))
+    return stdout
+      .split('\n')
+      .map((line) => line.replace(/\r$/, ''))
+      .filter((line) => line.length > 0 && !line.endsWith('/'))
   }
 
   if (type === 'tar.xz') {
@@ -36,7 +39,10 @@ export async function listMembers(type, archivePath) {
     }).catch((err) => {
       throw new Error(`listing tar.xz members of ${archivePath}: ${err.message}`, { cause: err })
     })
-    return stdout.split('\n').filter((line) => line.length > 0 && !line.endsWith('/'))
+    return stdout
+      .split('\n')
+      .map((line) => line.replace(/\r$/, ''))
+      .filter((line) => line.length > 0 && !line.endsWith('/'))
   }
 
   throw new Error(`unsupported archive type: ${type}`)
