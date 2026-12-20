@@ -24,8 +24,8 @@
 //! запуск процесса выполняется напрямую из Rust (`crate::sidecar::process`).
 //!
 //! Резолв не требует `tauri::AppHandle`/окна — `current_exe()` определяется
-//! на уровне процесса, поэтому проверяется юнит-тестом без поднятия
-//! приложения.
+//! на уровне процесса. Тесты проверяют каталог, в который `tauri-build`
+//! копирует sidecar, без поднятия приложения.
 
 use std::path::PathBuf;
 
@@ -40,35 +40,33 @@ use crate::types::LaunchFailedReason;
 /// делает попытка запуска (`crate::sidecar::process::run`), которая
 /// классифицирует ENOENT в [`SidecarError::NotFound`].
 pub fn resolve_sidecar_path(name: &str) -> Result<PathBuf, SidecarError> {
-    // В тестовом harness `tauri::utils::platform::current_exe()` на macOS
-    // иногда канонизирует исполняемый файл в каталог build/.../out (Cargo
-    // может запускать его через ссылку из target/debug/deps). Sidecar в
-    // тестах tauri-build кладёт относительно пути, по которому Cargo
-    // запустил harness. Для приложения по-прежнему используем путь Tauri.
+    // В тестах путь исполняемого файла зависит от способа запуска Cargo:
+    // harness может оказаться в build/.../out. tauri-build копирует sidecar
+    // в каталог на три уровня выше OUT_DIR (см. tauri-build::copy_binaries).
     #[cfg(test)]
-    let exe_path = std::env::current_exe().map_err(|_| SidecarError::LaunchFailed {
-        reason: LaunchFailedReason::Other,
-        stderr: String::new(),
-    })?;
+    let base_dir = std::path::Path::new(env!("OUT_DIR"))
+        .ancestors()
+        .nth(3)
+        .expect("OUT_DIR must have a target/<profile> ancestor");
+
     #[cfg(not(test))]
-    let exe_path =
-        tauri::utils::platform::current_exe().map_err(|_| SidecarError::LaunchFailed {
+    let base_dir = {
+        let exe_path =
+            tauri::utils::platform::current_exe().map_err(|_| SidecarError::LaunchFailed {
+                reason: LaunchFailedReason::Other,
+                stderr: String::new(),
+            })?;
+
+        let exe_dir = exe_path.parent().ok_or(SidecarError::LaunchFailed {
             reason: LaunchFailedReason::Other,
             stderr: String::new(),
         })?;
 
-    let exe_dir = exe_path.parent().ok_or(SidecarError::LaunchFailed {
-        reason: LaunchFailedReason::Other,
-        stderr: String::new(),
-    })?;
-
-    // `cargo test` кладёт тестовые бинарники в `target/<profile>/deps/`;
-    // sidecar-файлы `tauri-build` копирует в `target/<profile>/`, на
-    // уровень выше — тот же приём использует `tauri_plugin_shell`.
-    let base_dir = if exe_dir.ends_with("deps") {
-        exe_dir.parent().unwrap_or(exe_dir)
-    } else {
-        exe_dir
+        if exe_dir.ends_with("deps") {
+            exe_dir.parent().unwrap_or(exe_dir)
+        } else {
+            exe_dir
+        }
     };
 
     let path = base_dir.join(name);
@@ -103,18 +101,15 @@ mod tests {
     }
 
     #[test]
-    fn resolves_next_to_the_compiled_test_binary() {
+    fn resolves_next_to_sidecars_copied_by_tauri_build() {
         let path = resolve_sidecar_path("ffmpeg").expect("resolution must not fail");
 
-        let expected_dir = std::env::current_exe()
-            .expect("current_exe must resolve in a test binary")
-            .parent()
-            .expect("test binary has a parent dir (target/.../deps)")
-            .parent()
-            .expect("deps dir has a parent dir (target/...)")
-            .to_path_buf();
+        let expected_dir = std::path::Path::new(env!("OUT_DIR"))
+            .ancestors()
+            .nth(3)
+            .expect("tauri-build target directory");
 
-        assert_eq!(path.parent(), Some(expected_dir.as_path()));
+        assert_eq!(path.parent(), Some(expected_dir));
     }
 
     #[test]
