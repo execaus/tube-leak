@@ -19,7 +19,10 @@ const LISTING_MAX_BUFFER = 64 * 1024 * 1024
  */
 export async function listMembers(type, archivePath) {
   if (type === 'zip') {
-    const { stdout } = await execFileAsync('unzip', ['-Z1', archivePath], {
+    // Windows runner ships bsdtar, but does not guarantee `unzip` in PATH.
+    const command = process.platform === 'win32' ? 'tar' : 'unzip'
+    const args = process.platform === 'win32' ? ['-tf', archivePath] : ['-Z1', archivePath]
+    const { stdout } = await execFileAsync(command, args, {
       maxBuffer: LISTING_MAX_BUFFER,
     }).catch((err) => {
       throw new Error(`listing zip members of ${archivePath}: ${err.message}`, { cause: err })
@@ -78,7 +81,9 @@ export async function extractMember(type, archivePath, member, destPath) {
 function extractToFile(type, archivePath, matchedPath, destPath) {
   const [command, args] =
     type === 'zip'
-      ? ['unzip', ['-p', archivePath, matchedPath]]
+      ? process.platform === 'win32'
+        ? ['tar', ['-xOf', archivePath, matchedPath]]
+        : ['unzip', ['-p', archivePath, matchedPath]]
       : ['tar', ['-xJf', archivePath, '-O', matchedPath]]
 
   return new Promise((resolve, reject) => {
